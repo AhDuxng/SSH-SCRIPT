@@ -1,9 +1,4 @@
-"""Ghi kết quả thí nghiệm ra CSV theo schema cố định.
-
-Kết quả thô và kết quả đã tổng hợp được ghi bằng hai hàm khác nhau: schema của
-kết quả thô do workload khai báo và không được suy ra từ dữ liệu, để một trial
-thiếu cột không lặng lẽ làm đổi định dạng tệp.
-"""
+# Ghi kết quả thí nghiệm ra CSV theo schema cố định.
 
 from __future__ import annotations
 
@@ -11,18 +6,15 @@ import csv
 from pathlib import Path
 
 
-# Ghi kết quả thô theo schema đã khai báo trước.
 def write_rows(path: Path, fieldnames, rows) -> None:
     fieldnames = list(fieldnames)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as handle:
-        # Lịch chạy dùng chung mang nhiều trường hơn một workload cần.
         writer = csv.DictWriter(handle, fieldnames=fieldnames, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
 
 
-# Ghi bảng tổng hợp; schema lấy từ hàng đầu vì nó do analyzer sinh ra.
 def write_summary(path: Path, rows) -> None:
     rows = list(rows)
     if not rows:
@@ -34,7 +26,6 @@ def write_summary(path: Path, rows) -> None:
         writer.writerows(rows)
 
 
-# Đọc CSV và kiểm tra các cột bắt buộc có mặt.
 def read_rows(path: Path, required=()) -> list[dict]:
     with Path(path).open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)

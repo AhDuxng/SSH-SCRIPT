@@ -1,19 +1,5 @@
 #!/usr/bin/env python3
-"""Hai hình bổ sung theo từng stream, cùng kiểu với `workloads.py`.
-
-    python3 tools/figures/streams_extra.py
-
-1. Burst W2 theo stream: `w2-mux-tt/pi_runs_reno/{4kb,8kb,16kb}/high`
-   (cặp Pi → Pi, SSH3 Reno; biến duy nhất đổi là BURST của tbf). Mỗi mức burst
-   một hàng, trục x là từng stream của kịch bản 1, 2, 4 stream.
-   → figures/w2-fig/w2_burst_streams_mean_pi_to_pi_lan.{pdf,png,csv}
-
-2. Heatmap mean: hàng = workload · kịch bản · giao thức · stream, cột = cặp
-   thiết bị · điều kiện mạng. Số giống hệt các CSV của `workloads.py`. W1 của AI
-   agent là thời gian tool call theo stream (in nghiêng, dấu †), các ô khác là
-   độ trễ theo định nghĩa gốc; W4 là độ trễ phím.
-   → figures/heatmap/streams_workloads_testbeds_mean.{pdf,png,csv}
-"""
+# Hai hình bổ sung theo từng stream, cùng kiểu với `workloads.py`.
 
 from __future__ import annotations
 
@@ -28,18 +14,17 @@ from matplotlib.colors import LogNorm
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import charts  # noqa: E402
-import data  # noqa: E402
-import style  # noqa: E402
-import workloads  # noqa: E402
-from style import INK, PROFILE_SHORT, PROTOCOL_STYLE  # noqa: E402
+import charts
+import data
+import style
+import workloads
+from style import INK, PROFILE_SHORT, PROTOCOL_STYLE
 
 OUT = data.REPO / "figures"
 BURSTS = ("4kb", "8kb", "16kb")
 WRITTEN: list[str] = []
 
 
-# --------------------------------------------------------------------------- burst
 def burst_units() -> pd.DataFrame:
     frames = []
     for burst in BURSTS:
@@ -63,10 +48,8 @@ def build_burst() -> None:
     WRITTEN.extend([f"{stem}.csv", f"{stem}.pdf", f"{stem}.png"])
 
 
-# --------------------------------------------------------------------------- heatmap
 COLUMNS = [("pi-pi", c) for c in data.PROFILES] + [("pi-pc-lan", c) for c in data.PROFILES] \
     + [("pi-aws", "real")] + [("agent", c) for c in data.PROFILES]
-# Nhãn cột heatmap ngắn: ô chỉ rộng ~0,5 in mà chữ 12,5 pt.
 HEAT_X = {"low": "Low", "medium": "Med.", "high": "High", "real": "Real"}
 COLUMN_GROUPS = (("pi-pi", "Pi → Pi\nemulated path"), ("pi-pc-lan", "Pi → PC\nemulated path"),
                  ("pi-aws", "Pi → cloud server\nInternet"), ("agent", "AI agent\nPC → Pi"))
@@ -88,7 +71,6 @@ def heatmap_table() -> pd.DataFrame:
 
 
 def heatmap_rows():
-    """(workload, kịch bản, giao thức, category, nhãn kịch bản, nhãn hàng)."""
     rows = []
     for key in ("w1", "w2", "w3"):
         for scenario, count in zip(data.WORKLOADS[key].categories, (1, 2, 4)):
@@ -121,9 +103,9 @@ def _spans(values):
     return spans
 
 
-ROW_IN = 0.235        # chiều cao một hàng cho chữ 10,5 pt
-CELL_FONT = 9.5       # chữ số trong ô
-LEFT_IN = 2.05        # nhãn workload (xoay) + nhãn kịch bản (xoay) + nhãn hàng
+ROW_IN = 0.235
+CELL_FONT = 9.5
+LEFT_IN = 2.05
 TOP_IN, BOTTOM_IN = 0.6, 0.85
 
 
@@ -133,8 +115,6 @@ def draw_heatmap(rows, grid, marks, norm, cmap):
     fig = plt.figure(figsize=(width, height))
     ax = fig.add_axes([LEFT_IN / width, BOTTOM_IN / height, (width - LEFT_IN - 0.05) / width,
                        ROW_IN * len(rows) / height])
-    # Ô rộng ~0,5 in: số ≥ 1 000 ghi một chữ số thập phân để không tràn ô
-    # (CSV vẫn giữ hai chữ số).
     charts.heatmap(ax, grid, [r[4] for r in rows],
                    [HEAT_X.get(c, c) for _, c in COLUMNS], cmap, norm,
                    fmt=lambda v: f"{v:.1f}" if v >= 1000 else f"{v:.2f}",
@@ -151,7 +131,6 @@ def draw_heatmap(rows, grid, marks, norm, cmap):
     for _, first, _ in scenario_spans:
         if first and all(first != w[1] for w in workload_spans):
             ax.axhline(first - 0.5, color=INK, linewidth=0.4)
-    # Nhãn kịch bản và workload đặt theo inch tính từ mép trái trục, xoay dọc.
     from matplotlib.transforms import blended_transform_factory, offset_copy
     base = blended_transform_factory(ax.transAxes, ax.transData)
     scenario_x = offset_copy(base, fig=fig, x=-(LEFT_IN - 0.40) * 72, units="points")
@@ -208,7 +187,6 @@ def build_heatmap() -> None:
 
     stem_dir = OUT / "heatmap"
     stem_dir.mkdir(parents=True, exist_ok=True)
-    # 59 hàng chữ 9 pt cao hơn một trang, nên tách hai hình; thang màu dùng chung.
     for part, keep in (("w1_w2", ("W1", "W2")), ("w3_w4", ("W3", "W4"))):
         index = [i for i, r in enumerate(rows) if r[0] in keep]
         fig = draw_heatmap([rows[i] for i in index], [grid[i] for i in index],
@@ -228,12 +206,7 @@ def build_heatmap() -> None:
     WRITTEN.append(f"{stem}.csv")
 
 
-# --------------------------------------------------------------------------- ΔM
 def build_delta() -> None:
-    """ΔM = (SSH3 − SSH)/SSH × 100 của mean, mỗi panel một cặp thiết bị.
-
-    Mean gộp mọi stream của kịch bản (như harness); dùng lại `testbeds.delta_heatmap`.
-    """
     import testbeds
     latencies = {w: testbeds.ordered(data.summary_table(
         testbeds.units(w), keys=("testbed", "condition", "protocol", "scenario")))

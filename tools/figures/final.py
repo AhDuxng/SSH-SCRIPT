@@ -1,17 +1,5 @@
 #!/usr/bin/env python3
-"""Hình ghép cuối cho paper: mỗi workload một hình, bốn khối xếp hai cột.
-
-    python3 tools/figures/final.py
-
-    (a) Raspberry Pi → Raspberry Pi, emulated path   (b) Raspberry Pi → PC, emulated path
-    (c) Raspberry Pi → cloud server, real-world Internet       (d) AI agent, PC → Raspberry Pi
-
-Một chú giải lớn ở trên cùng. Hình vẽ đúng bề rộng \\textwidth (7,16 in) nên đưa vào
-LaTeX với width=\\textwidth thì chữ ra đúng cỡ đã đặt, không bị co như khi ghép bốn
-hình con. Số lấy từ CSV của `workloads.py` (đã kiểm với dữ liệu thô).
-
-Ghi figures/final/{w1,w2,w3,w4}_final.{pdf,png}.
-"""
+# Hình ghép cuối cho paper: mỗi workload một hình, bốn khối xếp hai cột.
 
 from __future__ import annotations
 
@@ -24,15 +12,15 @@ import matplotlib.pyplot as plt
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import data  # noqa: E402
-import style  # noqa: E402
-import workloads  # noqa: E402
+import data
+import style
+import workloads
 
 FIG = data.REPO / "figures"
 OUT = FIG / "final"
-FONT = 11.0                 # cỡ chữ in ra (hình không bị co khi đưa vào LaTeX)
+FONT = 11.0
 LEGEND_FONT = 12.5
-ROW_HEIGHT = 1.60          # inch cho một hàng; cả hình ≈ 9,3 in, còn chỗ cho caption
+ROW_HEIGHT = 1.60
 SPECS = {
     "w1": ("w1-fig/w1_streams_mean.csv", workloads.multi_stream_axis("w1"),
            "Command latency (ms)"),
@@ -57,7 +45,6 @@ def block(subfig, table, axis, ylabel, row, marked=(), title=None, pad_rows=Fals
             unused.set_visible(False)
         axes = axes[:rows]
     middle = {rows // 2}
-    # Nhãn số xoay dọc cỡ 9,5 pt cần chừng 40 % chiều cao panel phía trên cột cao nhất.
     protocols = workloads.draw_rows(axes, table, axis, ylabel, row, marked,
                                     ylabel_rows=middle, headroom=1.15)
     subfig.suptitle(title or LETTERS[row.key], x=0.0, ha="left", fontweight="bold", fontsize=FONT + 1)
@@ -150,11 +137,6 @@ def build(workload: str, horizontal: bool = False) -> list[str]:
 
 
 def fit_labels(fig, pad_px=4, rounds=8):
-    """Nâng trục y của từng panel tới khi mọi nhãn số nằm trọn trong khung.
-
-    Đo nhãn sau khi vẽ (đúng cỡ chữ in ra) thay vì đoán một tỉ lệ khoảng trống:
-    panel có nhãn dài thì được nâng nhiều, panel nhãn ngắn giữ cột cao.
-    """
     for text in fig.findobj(lambda o: hasattr(o, "set_fontsize") and hasattr(o, "get_text")):
         if text.get_text() not in LETTERS.values() and \
                 text not in {t for leg in fig.legends for t in leg.get_texts()}:
@@ -180,7 +162,6 @@ def fit_labels(fig, pad_px=4, rounds=8):
 
 
 def save(fig, stem: Path) -> list[str]:
-    """Như style.save nhưng giữ cỡ chữ riêng của chú giải và nhãn khối."""
     from matplotlib.text import Text
     legend_texts = {t for leg in fig.legends for t in leg.get_texts()}
     for text in fig.findobj(Text):
@@ -199,12 +180,8 @@ def save(fig, stem: Path) -> list[str]:
 
 def main() -> int:
     style.apply()
-    # Ở khổ một nửa trang, khung phóng to quá chật; nhãn số trên từng cột đã cho
-    # đủ giá trị nên hình ghép không dùng khung phóng to.
     import charts
     charts.ZOOM_RATIO = 0.0
-    # Mỗi hàng điều kiện mạng một trục y riêng: không có khung phóng to thì hàng Low
-    # dùng chung trục với High sẽ chỉ còn cột sát đáy.
     charts.SHARED_Y = False
     written = []
     for workload in SPECS:

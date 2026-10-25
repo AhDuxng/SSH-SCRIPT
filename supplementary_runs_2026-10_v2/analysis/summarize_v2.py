@@ -1,15 +1,6 @@
 #!/usr/bin/env python3
-"""Tổng hợp chiến dịch v2 thành bảng CSV trong analysis/tables/.
+# Tổng hợp chiến dịch v2 thành bảng CSV trong analysis/tables/.
 
-    python3 analysis/summarize_v2.py
-
-Chỉ đọc results/; không sửa dữ liệu. Các hàm đọc ss/pcap/qlog//proc/stat dùng lại từ
-supplementary_runs_2026-10/analysis/summarize.py (đã kiểm chứng ở v1).
-
-Khoảng tin cậy 95% (cột *_ci_lo/*_ci_hi): bootstrap theo TRIAL (đơn vị lặp lại độc lập),
-2000 lần, hạt giống cố định. Mỗi trial được tóm bằng trung bình các mẫu của nó; khoảng tin cậy
-là của trung bình các trial. Với so sánh SSH3/SSH, trial của hai giao thức được lấy mẫu lại độc lập.
-"""
 from __future__ import annotations
 
 import csv
@@ -36,7 +27,6 @@ B = 2000
 rng = random.Random(20261019)
 
 
-# ---------------------------------------------------------------- tiện ích ------------
 def write(name: str, rows: list[dict]) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / name
@@ -61,7 +51,6 @@ def r2(x):
 
 
 def boot_mean(groups: list[list[float]]) -> tuple:
-    """CI 95% của trung bình các trung-bình-trial."""
     means = [statistics.mean(g) for g in groups if g]
     if len(means) < 2:
         return ("", "")
@@ -70,7 +59,6 @@ def boot_mean(groups: list[list[float]]) -> tuple:
 
 
 def boot_diff_pct(a: list[list[float]], b: list[list[float]]) -> tuple:
-    """CI 95% của 100*(mean(b)-mean(a))/mean(a), lấy lại trial của a và b độc lập."""
     ma = [statistics.mean(g) for g in a if g]
     mb = [statistics.mean(g) for g in b if g]
     if len(ma) < 2 or len(mb) < 2:
@@ -100,9 +88,7 @@ def profile_label(info: dict) -> str:
     return "real_internet" if info.get("network") == "none" else info.get("network", "")
 
 
-# ---------------------------------------------------------------- độ trễ --------------
 def latency_samples(cell: Path, wl: str) -> list[dict]:
-    """Mỗi mẫu: protocol, scenario, editor, trial, value, ok."""
     res = cell / "results"
     out = []
     if wl == "w2":
@@ -117,7 +103,7 @@ def latency_samples(cell: Path, wl: str) -> list[dict]:
             out.append({"protocol": r["protocol"], "scenario": r["scenario"], "editor": "",
                         "trial": r["trial_tag"], "ok": ok,
                         "value": float(r["latency_ms"]) if ok and r["latency_ms"] else None})
-    else:  # w3, w4: độ trễ phím
+    else:
         for r in read_csv(res / "keystrokes.csv"):
             ok = r["status"] == "completed"
             out.append({"protocol": r["protocol"], "scenario": r["scenario"], "editor": r.get("editor", ""),
@@ -160,7 +146,6 @@ def latency_tables() -> None:
             groups_by_key[(info["path"], exp, profile_label(info), wl, sc, ed, proto, qlog)] = list(by_trial.values())
     write("V2_latency.csv", rows)
 
-    # SSH3 so với SSH trong CÙNG thí nghiệm, đường, profile, kịch bản, editor
     cmp_rows = []
     for (path, exp, prof, wl, sc, ed, proto, qlog), g in sorted(groups_by_key.items()):
         if proto != "ssh":
@@ -169,7 +154,7 @@ def latency_tables() -> None:
                  if k[:6] == (path, exp, prof, wl, sc, ed) and k[6] == "ssh3"]
         if not cands:
             continue
-        cands.sort(key=lambda kv: kv[0][7])          # ưu tiên SSH3 không qlog
+        cands.sort(key=lambda kv: kv[0][7])
         (k3, g3) = cands[0]
         a = [x for t in g for x in t]
         b = [x for t in g3 for x in t]
@@ -184,7 +169,6 @@ def latency_tables() -> None:
     write("V2_ssh3_vs_ssh.csv", cmp_rows)
 
 
-# ---------------------------------------------------------------- hoàn tất trial ------
 def completion_table() -> None:
     rows = []
     for cell, info in cells():
@@ -202,7 +186,6 @@ def completion_table() -> None:
     write("V2_trial_completion.csv", rows)
 
 
-# ---------------------------------------------------------------- qlog -----------------
 def qlog_table() -> None:
     rows = []
     for cell, info in cells():
@@ -237,7 +220,6 @@ def qlog_table() -> None:
     write("V2_qlog_loss_recovery.csv", rows)
 
 
-# ---------------------------------------------------------------- tcp_info SSH --------
 def measured(cell: Path, info: dict) -> dict:
     f = cell / "tcpinfo" / "ss_tin_server.txt.gz"
     if not f.exists():
@@ -283,7 +265,6 @@ def tcpinfo_table() -> None:
     write("V2_ssh_tcp_info.csv", rows)
 
 
-# ---------------------------------------------------------------- CPU ------------------
 def cpu_rows(cell: Path, base: dict) -> list[dict]:
     out = []
     for host in ("client", "server"):
@@ -311,7 +292,6 @@ def cpu_rows(cell: Path, base: dict) -> list[dict]:
 
 
 def proc_cpu_delta(cell: Path, host: str, names: tuple) -> tuple:
-    """CPU (giây) của các tiến trình theo tên, chênh lệch after-before, và thời lượng ô (giây)."""
     def parse(tag):
         f = cell / "snapshots" / f"{tag}_{host}.txt"
         if not f.exists():
@@ -346,8 +326,6 @@ def cpu_table() -> None:
                                     "scenarios": env_of(info).get("SCENARIOS", "")})
     for f in sorted(RES.glob("path2_second_agent/AI_agent/*/*/run_info.json")):
         cell, info = f.parent, json.loads(f.read_text())
-        # CPU theo tiến trình của LLM không dùng được: Ollama khởi động lại llama-server (PID đổi) trong
-        # lúc chạy, nên hiệu giữa hai snapshot làm mất CPU của runner đã thoát. Dùng CPU toàn máy theo nhân.
         base = {"path": info["path"], "cell": info["cell"], "profile": info["network"],
                 "workload": "AGENT-" + info["workload"].upper(), "protocols": "ssh;ssh3;mosh", "scenarios": "all",
                 "note": "client = PC chạy agent + LLM (Ollama qwen2.5:3b); server = Pi"}
@@ -355,7 +333,6 @@ def cpu_table() -> None:
     write("V2_cpu.csv", rows)
 
 
-# ---------------------------------------------------------------- AI agent ------------
 def agent_table() -> None:
     rows = []
     for f in sorted(RES.glob("path2_second_agent/AI_agent/*/*/agent/agents.csv")):
@@ -372,7 +349,7 @@ def agent_table() -> None:
         for (wl, p, sc, ed), rs in sorted(g.items()):
             tc = [float(r["t_complete_ms"]) for r in rs if r["status"] == "completed" and r["t_complete_ms"]]
             tools = [x for r in rs for x in tool_by.get(r["session_tag"], [])]
-            lo, hi = boot_mean([[x] for x in tc])          # mỗi phiên là một trial
+            lo, hi = boot_mean([[x] for x in tc])
             rows.append({"profile": prof, "workload": wl, "protocol": p, "scenario": sc, "editor": ed,
                          "sessions": len(rs), "completed": sum(r["status"] == "completed" for r in rs),
                          "t_complete_mean_s": r2(statistics.mean(tc) / 1000) if tc else "",
@@ -387,7 +364,6 @@ def agent_table() -> None:
     write("V2_agent_sessions.csv", rows)
 
 
-# ---------------------------------------------------------------- E5: echo Vim/Nano ----
 def echo_table() -> None:
     rows = []
     for cell, info in cells():

@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 # Bộ lấy mẫu chạy nền ở client hoặc server. Mỗi mẫu bắt đầu bằng dòng "### <epoch giây.nano>".
-#   sampler.sh start cpu     <out> <pidfile>   /proc/stat các dòng cpu* mỗi 1 s (thay mpstat -P ALL 1)
-#   sampler.sh start tcpinfo <out> <pidfile>   ss -tin cho socket cổng 22 mỗi ~10 ms (chạy dưới root)
-#   sampler.sh start pcap    <out> <pidfile> <iface> <filter>   tcpdump, chỉ 128 byte đầu mỗi gói
-#   sampler.sh stop  <kind>  <pidfile>
+
 set -euo pipefail
 export PATH="$PATH:/usr/sbin:/sbin"
 action="$1"; kind="$2"
@@ -17,7 +14,6 @@ case "$action:$kind" in
     ;;
   start:tcpinfo)
     out="$3"; pidfile="$4"
-    # Một shell root duy nhất để không tốn chi phí sudo ở mỗi mẫu.
     sudo nohup bash -c 'echo $$ >"$1"; while :; do echo "### $(date +%s.%N)"; ss -tinHO state established "( sport = :22 )"; sleep 0.01; done >"$2"' \
       _ "$pidfile" "$out" >/dev/null 2>&1 </dev/null &
     sleep 0.5

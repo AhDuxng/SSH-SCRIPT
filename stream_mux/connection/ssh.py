@@ -1,4 +1,4 @@
-"""Transport SSH với một ControlMaster và nhiều session channel."""
+# Transport SSH với một ControlMaster và nhiều session channel.
 
 from __future__ import annotations
 
@@ -19,7 +19,6 @@ from .common import (
 
 
 class SSHConnection(MultiplexConnection):
-    # Khởi tạo trạng thái ControlMaster của một trial.
     def __init__(self, cfg: dict, specs: list[StreamSpec], trial_tag: str):
         super().__init__("ssh", specs)
         self.cfg = cfg
@@ -32,7 +31,6 @@ class SSHConnection(MultiplexConnection):
         self.watchers: list[threading.Thread] = []
         self.master_pid = 0
 
-    # Gửi dữ liệu vào một SSH channel.
     def _send(self, role: str, data: bytes):
         process = self.processes[role]
         if process.stdin is None:
@@ -40,13 +38,11 @@ class SSHConnection(MultiplexConnection):
         process.stdin.write(data)
         process.stdin.flush()
 
-    # Đóng stdin của một SSH channel.
     def _close_input(self, role: str) -> None:
         process = self.processes[role]
         if process.stdin is not None and not process.stdin.closed:
             process.stdin.close()
 
-    # Chờ tiến trình và phát sự kiện thoát sau khi pipe đã cạn.
     def _watch_process(
         self, role: str, process: subprocess.Popen, readers: list[PipeReader]
     ) -> None:
@@ -55,7 +51,6 @@ class SSHConnection(MultiplexConnection):
             reader.thread.join(timeout=1)
         self.streams[role].put_exit(status)
 
-    # Mở một ControlMaster và các session channel.
     def open(self, timeout: float) -> dict[str, RawStream]:
         master_command = [
             *ssh_base(self.cfg), "-MNf",
@@ -154,7 +149,6 @@ class SSHConnection(MultiplexConnection):
             raise RuntimeError(f"invalid OpenSSH multiplex audit: {self.audit}")
         return self.streams
 
-    # Đóng các channel rồi đóng ControlMaster.
     def close(self) -> None:
         for stream in self.streams.values():
             try:

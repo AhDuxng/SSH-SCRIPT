@@ -1,28 +1,5 @@
 #!/usr/bin/env python3
-"""Các stream trong CÙNG một kết nối bị ảnh hưởng cùng nhau hay riêng lẻ (W2, W3).
-
-    python3 tools/figures/stream_coupling.py
-
-Chỉ dùng các workload mà harness đồng bộ mọi stream trước mỗi đơn vị đo
-(barrier): W2 trước mỗi lần in, W3 trước mỗi phím. Độ lệch thời điểm gửi giữa
-các stream trong một vòng: W2 ≤ 2.8 ms, W3 ≤ 2.4 ms (profile high, 4 stream).
-W1 KHÔNG dùng: barrier chỉ có ở đầu trial, mỗi stream sau đó chạy lệnh nối
-tiếp độc lập, nên lệnh thứ k của các stream lệch nhau 115–246 ms (trung vị,
-medium/high) và không đồng thời.
-
-(a) W3, 4 trình soạn thảo. Một phím "bị trễ" khi độ trễ > 100 ms (≈ 2.5 × RTT
-    cơ sở 40 ms; profile low không có phím nào vượt ngưỡng, nên ngưỡng nằm trên
-    dao động bình thường). Với mỗi vòng có ít nhất một phím bị trễ, đếm số
-    stream bị trễ trong vòng đó (1–4). Head-of-line blocking của TCP làm một
-    lần mất gói giữ lại dữ liệu của mọi channel nằm sau đoạn bị mất, nên vòng
-    bị ảnh hưởng thường có nhiều stream cùng trễ; QUIC chỉ giữ stream có frame
-    nằm trong gói bị mất.
-(b) W2, 4 stream. Trong mỗi vòng, sắp xếp thời gian hoàn tất của bốn lần
-    truyền; điểm là trung bình của stream hoàn tất thứ 1, 2, 3, 4 và byte đầu
-    tiên của CHÍNH stream đó, thanh sai số là 95 % CI bootstrap theo trial.
-
-Ghi vào `figures/stream_coupling/` (không đụng `figures/paper/`).
-"""
+# Các stream trong CÙNG một kết nối bị ảnh hưởng cùng nhau hay riêng lẻ (W2, W3).
 
 from __future__ import annotations
 
@@ -38,9 +15,9 @@ from matplotlib.lines import Line2D
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import data  # noqa: E402
-import style  # noqa: E402
-from style import PROFILE_LABELS, PROTOCOL_STYLE  # noqa: E402
+import data
+import style
+from style import PROFILE_LABELS, PROTOCOL_STYLE
 
 OUT = data.REPO / "figures" / "stream_coupling"
 PATHS = (("pi_runs_LAN", "Second LAN path (Pi → PC)"), ("pi_runs", "Main path (Pi → Pi)"))
@@ -61,10 +38,8 @@ def boot(groups, func, rounds=data.BOOTSTRAP_ROUNDS):
 
 
 def w3_rounds(frame: pd.DataFrame, keys) -> pd.DataFrame:
-    """Một dòng cho mỗi vòng (mọi stream đều có phím đã hiện hoặc timeout)."""
     frame = frame[frame["protocol"].isin(PROTOCOLS) & (frame["scenario"] == "W3-I4")].copy()
     frame["lat"] = pd.to_numeric(frame["latency_ms"], errors="coerce")
-    # Phím timeout (không hiện trong 2 s) chắc chắn bị trễ.
     frame["lat"] = frame["lat"].fillna(np.inf)
     rows = []
     for key, group in frame.groupby(["protocol", *keys]):
@@ -223,7 +198,7 @@ def main() -> int:
             w3_rows += w3_summary(w3_rounds(keys, ["trial_id", "char_index"]),
                                   dict(source="script", path=path, profile=profile))
             w2_rows += w2_ranks(path, profile)
-    for profile in data.PROFILES:  # đối chiếu: agent, mỗi tool call là một vòng W3 mới
+    for profile in data.PROFILES:
         keys = pd.read_csv(AGENT_ROOT / profile / "w3" / "w3_keystrokes.csv", low_memory=False)
         w3_rows += w3_summary(w3_rounds(keys, ["session_tag", "call_no", "char_index"]),
                               dict(source="agent", path="agent_pc_to_pi", profile=profile))

@@ -1,4 +1,4 @@
-"""Chạy một trial W2 và đánh giá toàn vẹn từng payload."""
+# Chạy một trial W2 và đánh giá toàn vẹn từng payload.
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from pathlib import Path
 from framing import request_token
 
 
-# Tạo phần định danh chung cho một output stream.
 def _stream_base(trial: dict, role: str, index: int, stream) -> dict:
     return {
         **trial,
@@ -23,12 +22,10 @@ def _stream_base(trial: dict, role: str, index: int, stream) -> dict:
     }
 
 
-# Định dạng số mili giây có thể bị thiếu.
 def _fmt_ms(value) -> str:
     return "" if value is None else f"{value:.3f}"
 
 
-# Tính riêng tỷ lệ transfer đủ hoàn toàn và tỷ lệ byte nội dung đã xác thực.
 def _verified_output_metrics(rows: list[dict]) -> dict:
     attempted = [
         row for row in rows
@@ -77,7 +74,6 @@ def _verified_output_metrics(rows: list[dict]) -> dict:
     }
 
 
-# Đọc tập dòng payload chuẩn để tính độ bao phủ nội dung.
 def _load_expected_lines(payload_dir: Path, payload: dict) -> tuple[bytes, ...]:
     raw = (payload_dir / payload["name"]).read_bytes()
     lines = raw.splitlines(keepends=True)
@@ -86,7 +82,6 @@ def _load_expected_lines(payload_dir: Path, payload: dict) -> tuple[bytes, ...]:
     return tuple(lines)
 
 
-# Tạo nội dung và lệnh từ xa riêng cho từng trial/role/sample nhưng giữ 100 KiB.
 def _sample_payload_spec(
     trial: dict, role: str, sample_index: int, payload: dict, remote_path: str,
 ) -> dict:
@@ -118,7 +113,6 @@ def _sample_payload_spec(
     }
 
 
-# Tạo dòng lỗi khi stream không hoàn tất phép truyền.
 def _failed_transfer(
     trial: dict, role: str, index: int, stream,
     payload: dict, remote_path: str, sample_index: int,
@@ -178,7 +172,6 @@ def _failed_transfer(
     }
 
 
-# Truyền tuần tự toàn bộ mẫu trên một stream và kiểm tra từng output.
 def run_stream(
     trial: dict, role: str, index: int, stream,
     payload: dict, remote_dir: str, sample_barrier,
@@ -200,9 +193,6 @@ def run_stream(
             )
             request_id = sample["request_id"]
             try:
-                # Mỗi vòng đều bắt đầu đủ S1/S2/S4 vai trò cùng lúc. Điều này
-                # ngăn một stream chạy trước nhiều payload, đặc biệt quan trọng
-                # với một viewport dùng chung của Mosh.
                 sample_barrier.wait(timeout=barrier_timeout or timeout)
                 result = stream.execute(
                     request_id,
@@ -220,10 +210,6 @@ def run_stream(
                     100.0 * received_bytes / expected_bytes
                 )
                 expected_line_list = sample["expected_lines"]
-                # Adapter đối chiếu từng dòng deterministic ngay khi nó xuất
-                # hiện, nên tính đầy đủ nội dung không phụ thuộc vào việc chụp
-                # màn hình đúng lúc. Với Mosh, nguồn đối chiếu là viewport đã
-                # dựng lại; với SSH/SSH3 là chính luồng byte.
                 observed_counts = result.get("matched_lines", {})
                 line_counts = [observed_counts.get(line, 0) for line in expected_line_list]
                 valid_unique_lines = sum(count > 0 for count in line_counts)
@@ -486,7 +472,6 @@ def run_stream(
     return rows, summary
 
 
-# Điền kết quả khi trial không thể mở connection.
 def unavailable_rows(
     trial: dict, roles: list[str], payloads: list[dict],
     remote_dir: str, sample_count: int, status: str, note: str,
@@ -541,7 +526,6 @@ def unavailable_rows(
     return transfers, streams
 
 
-# Mở connection, đồng bộ các stream rồi chạy một trial.
 def run_trial(
     cfg: dict, trial: dict, payloads: list[dict], connection_factory,
 ):

@@ -1,15 +1,4 @@
-"""Prompt của bốn workload "agent tự nối" (W1–W4).
-
-Mọi lệnh và nội dung lấy từ mã gốc qua `AI_Agent_terminal/sources.py`, không viết tay:
-- W1: 5 lệnh `w1-mux-tt/src/constants.py::COMMANDS`.
-- W2: một mẫu truyền 100 KiB của `w2-mux-tt/src/trial.py` (payload s0..s3, mỗi stream một payload).
-- W3/W4: 6 dòng của probe `w3-mux-tt/payloads/probe_text.c` (= probe W4), 100 ký tự.
-
-Quy tắc chung: MỖI tool call là một vòng hoàn chỉnh "nối → làm → ngắt".
-- W1-S1: `ssh|ssh3|mosh … '<lệnh>'` (lệnh gốc của từng client).
-- W1-S2/S4, W2, W3, W4: `mux <wN> …` mở một connection MỚI với N stream, làm đúng một đơn vị
-  công việc của workload gốc trên mọi stream cùng lúc, rồi đóng connection.
-"""
+# Prompt của bốn workload "agent tự nối" (W1–W4).
 
 from __future__ import annotations
 
@@ -50,16 +39,15 @@ TOOL_SCHEMA = [{
 
 @dataclass(frozen=True)
 class Step:
-    number: int          # số bước trong prompt (1-based)
-    command: str         # chuỗi lệnh shell nguyên văn
-    kind: str = "work"   # mọi bước đều là công việc đo
+    number: int
+    command: str
+    kind: str = "work"
 
 
 @dataclass(frozen=True)
 class Plan:
-    """Kế hoạch của một phiên: các bước của một vòng, số vòng, tổng số tool call."""
     workload: str
-    scenario: str        # tên kịch bản gốc, ví dụ W1-S4, W3-I2, W4-MIX
+    scenario: str
     protocol: str
     streams: int
     editor: str
@@ -75,7 +63,6 @@ def target(cfg: dict) -> str:
     return f"{cfg['SERVER_USER']}@{cfg['SERVER_HOST']}"
 
 
-# Tiền tố nối của W1-S1, theo client gốc của từng giao thức.
 def s1_prefix(cfg: dict, protocol: str) -> str:
     if protocol == "ssh":
         return f"ssh -o BatchMode=yes {target(cfg)}"
@@ -87,13 +74,12 @@ def s1_prefix(cfg: dict, protocol: str) -> str:
         return f"ssh3 {insecure}-privkey {key} {target(cfg)}:{port}{path}"
     if protocol == "mosh":
         return f"mosh {target(cfg)} -- bash -c"
-    if protocol == "local":          # chỉ dùng trong test
+    if protocol == "local":
         return "bash -c"
     raise ValueError(f"giao thức không hỗ trợ: {protocol}")
 
 
 def probe_lines() -> list[str]:
-    """6 dòng của probe W3/W4 (mỗi dòng gồm cả ký tự xuống dòng)."""
     text = W3.probe.ProbeSource(W3.dir / "payloads" / "probe_text.c").text
     return text.splitlines(keepends=True)
 
@@ -138,7 +124,6 @@ def build_plan(cfg: dict, workload: str, scenario: str, protocol: str, editor: s
     return Plan(workload, scenario, protocol, streams, editor, tuple(steps), total)
 
 
-# Chuỗi lệnh chuẩn agent PHẢI chạy, theo đúng thứ tự: lặp các bước của một vòng tới `total`.
 def expected_sequence(plan: Plan) -> list[Step]:
     return [plan.steps[i % len(plan.steps)] for i in range(plan.total)]
 
@@ -199,10 +184,6 @@ def output_line(plan: Plan) -> str:
 
 
 def build_task_prompt(plan: Plan, session_tag: str = "") -> str:
-    # KHÔNG in mã phiên vào prompt: final low cho thấy chỉ đổi `r01`→`r03` trong tiêu đề đã
-    # làm qwen2.5:3b (temperature=0) đổi hẳn hành vi (W1-S2 SSH3: r01/r02 không gọi tool,
-    # r03–r05 gọi đủ). Mọi trial của cùng một ô nhận prompt giống hệt nhau; mã phiên chỉ
-    # nằm trong tệp kết quả. `session_tag` giữ trong chữ ký để tương thích lời gọi.
     lines = [f"# Task: {title(plan)}", "", "## Steps"]
     lines += description(plan)
     lines += _repeat_sentence(plan)
@@ -222,6 +203,5 @@ def sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-# Băm "khuôn" prompt: bỏ nhãn phiên để hash không đổi giữa các trial.
 def sha256_template(text: str) -> str:
     return sha256_text(re.sub(r"\(session [^)]*\)", "(session -)", text))

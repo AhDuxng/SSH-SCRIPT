@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Schedule randomized complete blocks and run W4."""
+# Lập lịch randomized complete blocks và chạy toàn bộ W4.
 
 from __future__ import annotations
 
@@ -14,23 +14,22 @@ from pathlib import Path
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 REPO_DIR = PROJECT_DIR.parent
 sys.path.insert(0, str(REPO_DIR))
-# W4 deliberately reuses the battle-tested VT100 parser from W3.
 sys.path.append(str(REPO_DIR / "w3-mux-tt" / "src"))
 
-from harness import provenance  # noqa: E402
-from harness.experiment import (  # noqa: E402
+from harness import provenance
+from harness.experiment import (
     Scenario, build_schedule, render_matrix,
 )
-from harness.results import write_rows  # noqa: E402
-from harness.settings import build_plan, load_settings  # noqa: E402
-from constants import (  # noqa: E402
+from harness.results import write_rows
+from harness.settings import build_plan, load_settings
+from constants import (
     AUDIT_FIELDS, BACKGROUND_FIELDS, EDITORS, KEYSTROKE_FIELDS, ORDER_FIELDS,
     PAYLOAD_BYTES, PAYLOAD_LINES, PAYLOAD_NAME, PAYLOAD_SHA256, PROBE_BYTES,
     PROBE_CHARACTERS, PROBE_LINES, PROBE_SHA256, SCENARIOS,
     STREAM_FIELDS, TRIAL_FIELDS, PROTOCOLS,
 )
-from probe import ProbeSource  # noqa: E402
-from trial import roles_for, run_trial  # noqa: E402
+from probe import ProbeSource
+from trial import roles_for, run_trial
 
 
 def load_payload(payload_dir: Path):
@@ -47,10 +46,6 @@ def load_payload(payload_dir: Path):
 def main() -> int:
     config_path = sys.argv[1] if len(sys.argv) > 1 else "config.env"
     settings = load_settings(config_path)
-    # Kịch bản của W4 mô tả *loại tải nền*, không phải số stream được
-    # multiplex. Nhiều vai trò ở đây là tình huống cần đo chứ không phải thứ
-    # đang được đánh giá, nên mọi giao thức đều tham gia; giao thức không
-    # multiplex đơn giản chạy chúng trong cùng một terminal.
     scenarios = {
         name: Scenario(name, len(roles_for(name)), measures_multiplexing=False)
         for name in SCENARIOS
@@ -119,8 +114,6 @@ def main() -> int:
             ),
         },
     }
-    # Bằng chứng về binary thực sự phục vụ lần chạy này: bộ kết quả tự
-    # chứng minh nó được đo bằng thuật toán nào, không phải suy luận sau.
     metadata["transport_provenance"] = provenance.collect(
         cfg, plan.protocols, PROJECT_DIR
     )

@@ -1,10 +1,4 @@
-"""Sinh ma trận thí nghiệm và lịch chạy dùng chung cho W1–W4.
-
-Toàn bộ quyết định "tổ hợp nào được chạy" và "chạy bao nhiêu lần" tập trung ở
-đây. Các workload chỉ khai báo kịch bản của mình; việc loại bỏ tổ hợp không hợp
-lệ do `capability` quyết định chứ không phải bằng cách kiểm tra tên giao thức
-rải rác trong code.
-"""
+# Sinh ma trận thí nghiệm và lịch chạy dùng chung cho W1–W4.
 
 from __future__ import annotations
 
@@ -13,14 +7,11 @@ from dataclasses import dataclass, field
 
 from stream_mux.capability import capability, supports_stream_count
 
-# Số lần lặp cho mỗi cấu hình, dùng chung cho mọi workload. Đây là giá trị mặc
-# định duy nhất trong repository; config.env chỉ được phép ghi đè có chủ đích.
 DEFAULT_TRIALS_PER_CONFIGURATION = 5
 
 
 @dataclass(frozen=True)
 class Scenario:
-    """Kịch bản của workload; đặt measures_multiplexing=False cho kịch bản đo can nhiễu."""
 
     name: str
     stream_count: int
@@ -33,20 +24,17 @@ class Scenario:
 
 @dataclass(frozen=True)
 class Configuration:
-    """Một ô trong ma trận thí nghiệm."""
 
     protocol: str
     scenario: Scenario
     editor: str = ""
 
-    # Số vai trò thực sự mở được; giao thức không multiplex luôn là 1.
     @property
     def stream_count(self) -> int:
         return capability(self.protocol).max_concurrent_streams(
             self.scenario.stream_count
         )
 
-    # Mã định danh ổn định của một trial trong một block.
     def trial_id(self, block_id: int) -> str:
         parts = [self.protocol]
         if self.editor:
@@ -57,7 +45,6 @@ class Configuration:
 
 @dataclass(frozen=True)
 class SkippedConfiguration:
-    """Một ô bị loại khỏi ma trận, kèm lý do có thể in ra cho người đọc."""
 
     protocol: str
     scenario: Scenario
@@ -67,7 +54,6 @@ class SkippedConfiguration:
 
 @dataclass(frozen=True)
 class ExperimentMatrix:
-    """Ma trận đã được lọc, cùng danh sách những gì bị loại và vì sao."""
 
     configurations: tuple[Configuration, ...]
     skipped: tuple[SkippedConfiguration, ...] = field(default=())
@@ -75,7 +61,6 @@ class ExperimentMatrix:
     def __len__(self) -> int:
         return len(self.configurations)
 
-    # Các giao thức thực sự xuất hiện trong ma trận.
     def protocols(self) -> tuple[str, ...]:
         seen = []
         for item in self.configurations:
@@ -83,7 +68,6 @@ class ExperimentMatrix:
                 seen.append(item.protocol)
         return tuple(seen)
 
-    # Các kịch bản mà một giao thức được chạy.
     def scenarios_for(self, protocol: str) -> tuple[str, ...]:
         return tuple(
             item.scenario.name
@@ -92,8 +76,6 @@ class ExperimentMatrix:
         )
 
 
-# Lọc ma trận theo khả năng thật của từng giao thức; loại trước khi chạy
-# nên thí nghiệm không hỏng giữa chừng vì một tổ hợp không hợp lệ.
 def build_matrix(
     protocols, scenarios, editors=(),
 ) -> ExperimentMatrix:
@@ -118,8 +100,6 @@ def build_matrix(
     return ExperimentMatrix(tuple(kept), tuple(skipped))
 
 
-# Sinh lịch randomized complete blocks; hạt giống dẫn xuất từ seed và
-# block_id nên lịch tái lập được.
 def build_schedule(
     matrix: ExperimentMatrix, trials: int, seed: int, run_id: str,
 ) -> list[dict]:
@@ -136,8 +116,6 @@ def build_schedule(
         for item in block:
             order += 1
             trial_id = item.trial_id(block_id)
-            # logical_workload_count: vai trò do kịch bản định nghĩa.
-            # stream_count: stream transport thực mở, = 1 nếu không multiplex.
             entry = {
                 "run_id": run_id,
                 "block_id": block_id,
@@ -155,7 +133,6 @@ def build_schedule(
     return schedule
 
 
-# Vẽ bảng ma trận để in ra trước khi chạy.
 def render_matrix(matrix: ExperimentMatrix, scenarios, trials: int) -> str:
     names = [scenario.name for scenario in scenarios]
     width = max((len(name) for name in names), default=4) + 2

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kiểm tra một cặp client/server đã sẵn sàng chạy W1–W4 hay chưa."""
+# Kiểm tra một cặp client/server đã sẵn sàng chạy W1–W4 hay chưa.
 
 from __future__ import annotations
 
@@ -15,11 +15,10 @@ from pathlib import Path
 REPO_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_DIR))
 
-from stream_mux import StreamSpec, open_multiplex_connection  # noqa: E402
-from stream_mux.connection.common import ssh_base  # noqa: E402
+from stream_mux import StreamSpec, open_multiplex_connection
+from stream_mux.connection.common import ssh_base
 
 
-# Công cụ mà máy đích phải có, theo từng workload.
 REMOTE_TOOLS = {
     "w1": ("bash", "df", "free", "ps", "uptime"),
     "w2": ("bash", "sed", "sha256sum", "mkfifo"),
@@ -27,7 +26,6 @@ REMOTE_TOOLS = {
     "w4": ("bash", "vim", "nano", "tmux", "od", "fold", "sha256sum"),
 }
 
-# Module Python mà máy chạy benchmark phải có.
 LOCAL_MODULES = {
     "w1": ("pexpect",),
     "w2": ("pexpect", "matplotlib", "numpy"),
@@ -43,14 +41,11 @@ PATCH_FILES = (
     "scripts/prepare_quic_cc.sh",
 )
 
-# Thuật toán chống tắc nghẽn mặc định, phải khớp scripts/patch_hash.sh.
 DEFAULT_SSH3_CC = "reno"
 
-# Phiên bản Go tối thiểu để build ssh3; khớp scripts/go_toolchain.sh.
 GO_MIN_MINOR = 21
 
 
-# Thuật toán chống tắc nghẽn mà cấu hình yêu cầu.
 def configured_cc(cfg: dict) -> str:
     value = (cfg.get("SSH3_CC") or DEFAULT_SSH3_CC).strip().lower()
     if value not in ("reno", "cubic"):
@@ -59,29 +54,23 @@ def configured_cc(cfg: dict) -> str:
 
 
 class Report:
-    """Gom kết quả kiểm tra và quyết định mã thoát."""
 
-    # Khởi tạo báo cáo rỗng.
     def __init__(self):
         self.rows: list[tuple[str, str, str]] = []
         self.failed = 0
 
-    # Ghi một dòng kết quả và đếm số mục hỏng.
     def add(self, level: str, label: str, detail: str = "") -> None:
         self.rows.append((level, label, detail))
         if level == "FAIL":
             self.failed += 1
 
-    # Ghi PASS hoặc FAIL theo một điều kiện.
     def check(self, ok: bool, label: str, detail: str = "", soft: bool = False) -> bool:
         self.add("PASS" if ok else ("WARN" if soft else "FAIL"), label, detail)
         return ok
 
-    # Mở một nhóm kiểm tra mới.
     def section(self, title: str) -> None:
         self.rows.append(("SECTION", title, ""))
 
-    # In toàn bộ báo cáo theo thứ tự đã ghi.
     def render(self) -> None:
         icons = {"PASS": "  ok  ", "FAIL": " FAIL ", "WARN": " warn ", "INFO": " info "}
         for level, label, detail in self.rows:
@@ -94,7 +83,6 @@ class Report:
             print(line)
 
 
-# Đọc tệp KEY=VALUE và cho phép môi trường ghi đè.
 def load_env(path: Path) -> dict[str, str]:
     values: dict[str, str] = {}
     for raw in path.read_text(encoding="utf-8").splitlines():
@@ -112,7 +100,6 @@ def load_env(path: Path) -> dict[str, str]:
     return values
 
 
-# Chạy một lệnh cục bộ và trả về (mã thoát, output đã gộp).
 def run(command: list[str], timeout: float = 20.0) -> tuple[int, str]:
     try:
         checked = subprocess.run(
@@ -126,7 +113,6 @@ def run(command: list[str], timeout: float = 20.0) -> tuple[int, str]:
     return checked.returncode, checked.stdout.strip()
 
 
-# Nhận diện workload từ đường dẫn cấu hình.
 def detect_workload(config_path: Path) -> str:
     name = config_path.resolve().parent.name
     for key in REMOTE_TOOLS:
@@ -139,8 +125,6 @@ def detect_workload(config_path: Path) -> str:
     )
 
 
-# Tái tạo `shasum -a 256 <patch> | shasum -a 256`. Giá trị gắn với đường dẫn
-# tuyệt đối nên chỉ so sánh được trong phạm vi một máy.
 def patch_hash(cc: str) -> str:
     import hashlib
 
@@ -149,12 +133,10 @@ def patch_hash(cc: str) -> str:
         f"{REPO_DIR / 'stream_mux' / relative}\n"
         for relative in PATCH_FILES
     )
-    # Băm phủ cả lựa chọn thuật toán, đúng như scripts/patch_hash.sh.
     listing += f"cc_algorithm={cc}\n"
     return hashlib.sha256(listing.encode()).hexdigest()
 
 
-# Đọc thuật toán congestion control từ metadata module của binary.
 def binary_congestion(path: Path) -> str:
     if not path.exists():
         return "unknown"
@@ -169,7 +151,6 @@ def binary_congestion(path: Path) -> str:
     return "unknown"
 
 
-# Kiểm tra mọi thứ thuộc về máy chạy benchmark.
 def check_client(report: Report, cfg: dict, workload: str, project: Path) -> None:
     report.section("Client")
     report.add("INFO", f"python {sys.version.split()[0]} tại {sys.executable}")
@@ -189,7 +170,6 @@ def check_client(report: Report, cfg: dict, workload: str, project: Path) -> Non
 
     for module in LOCAL_MODULES[workload]:
         code, _ = run([interpreter, "-c", f"import {module}"])
-        # Chỉ pexpect bắt buộc để đo; matplotlib/numpy chỉ cần khi vẽ hình.
         optional = module in {"matplotlib", "numpy"}
         report.check(
             code == 0, f"module {module}" + (" (chỉ cần để vẽ hình)" if optional else ""),
@@ -213,7 +193,6 @@ def check_client(report: Report, cfg: dict, workload: str, project: Path) -> Non
     )
 
 
-# Kiểm tra binary SSH3 phía client: cờ mux, mã băm patch và thuật toán.
 def check_ssh3_binary(report: Report, cfg: dict, project: Path) -> None:
     if "ssh3" not in cfg.get("PROTOCOLS", ""):
         return
@@ -258,7 +237,6 @@ def check_ssh3_binary(report: Report, cfg: dict, project: Path) -> None:
         report.add("INFO", "build-info", info.read_text().strip().replace("\n", "; "))
 
 
-# Gom toàn bộ kiểm tra phía máy đích vào đúng một phiên SSH.
 def remote_probe_script(cfg: dict, workload: str) -> str:
     tools = list(REMOTE_TOOLS[workload])
     if "mosh" in cfg.get("PROTOCOLS", ""):
@@ -278,8 +256,6 @@ def remote_probe_script(cfg: dict, workload: str) -> str:
         'test -w /tmp && echo "TMP ok" || echo "TMP missing"',
     ]
     if "ssh3" in cfg.get("PROTOCOLS", ""):
-        # /proc/<pid>/exe chỉ đọc được nếu cùng chủ sở hữu; server thường chạy
-        # dưới systemd nên phải thử lần lượt nhiều nguồn.
         lines += [
             'pid=$(pgrep -x ssh3-server 2>/dev/null | head -1)',
             '[ -z "$pid" ] && pid=$(pgrep -f "[s]sh3-server" 2>/dev/null | head -1)',
@@ -306,8 +282,6 @@ def remote_probe_script(cfg: dict, workload: str) -> str:
             '    [ -r "$info" ] && echo "SSH3INFO $(paste -sd ";" "$info")"',
             '  else echo "SSH3CC unreadable ${exe:-khong-xac-dinh}"; fi',
             'fi',
-            # Go chỉ cần khi phải build lại trên server; bản mới thường nằm
-            # ngoài PATH của phiên SSH không tương tác.
             'best=""; best_minor=-1',
             'for g in $(command -v go) /usr/local/go/bin/go '
             '"$HOME/go/bin/go" /usr/lib/go-1.*/bin/go; do',
@@ -323,7 +297,6 @@ def remote_probe_script(cfg: dict, workload: str) -> str:
     return "\n".join(lines)
 
 
-# Chạy kiểm tra trên máy đích qua một phiên SSH duy nhất.
 def check_server(report: Report, cfg: dict, workload: str) -> None:
     wanted_cc = configured_cc(cfg)
     target = f"{cfg['SERVER_USER']}@{cfg['SERVER_HOST']}"
@@ -411,7 +384,6 @@ def check_server(report: Report, cfg: dict, workload: str) -> None:
             report.add("INFO", "build-info của server", parts[1].strip(";"))
 
 
-# Mở thật một connection cho từng giao thức và kiểm tra audit.
 def check_transports(report: Report, cfg: dict) -> None:
     report.section("Mở connection thật")
     protocols = [
@@ -419,8 +391,6 @@ def check_transports(report: Report, cfg: dict) -> None:
     ]
     marker = b"__PREFLIGHT_OK__"
     for protocol in protocols:
-        # Giữ phiên sống vài giây: Mosh chỉ được coi là hợp lệ khi audit thấy
-        # đúng một UDP socket, mà điều đó cần tiến trình còn chạy.
         specs = [StreamSpec(
             "probe", "printf '%s\\n' __PREFLIGHT_OK__; sleep 3",
             allocate_pty=(protocol == "mosh"),
@@ -461,7 +431,6 @@ def check_transports(report: Report, cfg: dict) -> None:
                     pass
 
 
-# Đo RTT tham khảo tới máy đích.
 def check_latency(report: Report, cfg: dict) -> None:
     report.section("Mạng")
     host = cfg["SERVER_HOST"]
@@ -479,7 +448,6 @@ def check_latency(report: Report, cfg: dict) -> None:
     report.add("INFO", f"RTT tới {host}", summary[-1] if summary else "")
 
 
-# Đọc tham số và chạy toàn bộ lượt kiểm tra.
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Kiểm tra client và server trước khi chạy W1–W4.",

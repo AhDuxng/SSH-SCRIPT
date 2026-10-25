@@ -1,4 +1,4 @@
-"""Gửi lệnh xuất payload trực tiếp qua các stream byte dùng chung."""
+# Gửi lệnh xuất payload trực tiếp qua các stream byte dùng chung.
 
 from __future__ import annotations
 
@@ -21,7 +21,6 @@ MARKER_ROW_PREFIX = "__W2TT_"
 
 @dataclass
 class PendingTransfer:
-    """Giữ trạng thái một lần truyền payload đang diễn ra."""
 
     token: str
     line_prefix: bytes
@@ -44,21 +43,17 @@ class PendingTransfer:
     content_complete_wall_ns: int = 0
     content_complete_mono_ns: int = 0
 
-    # Đếm số dòng payload deterministic khác nhau đã quan sát được.
     @property
     def unique_matched(self) -> int:
         return len(self.matched)
 
-    # Đếm số lần một dòng đã quan sát bị lặp lại.
     @property
     def duplicate_count(self) -> int:
         return sum(count - 1 for count in self.matched.values())
 
 
 class DirectCoordinator:
-    """Điều phối nhiều lần truyền trên một stream vật lý."""
 
-    # Khởi tạo bộ điều phối và giới hạn vùng giữ output.
     def __init__(
         self, raw_stream: RawStream, background: bool, max_capture_bytes: int,
         screen: TerminalScreen | None = None, content_settle: float = 0.5,
@@ -78,11 +73,9 @@ class DirectCoordinator:
         self._last_mono_ns = 0
         self.content_settle = content_settle
 
-    # Tạo mã dấu mốc ổn định từ mã yêu cầu.
     def _token(self, request_id: str) -> str:
         return request_token(request_id)
 
-    # Đăng ký lần truyền trước khi gửi lệnh xuất payload.
     def _register(
         self, request_id: str, line_prefix: bytes,
         expected_lines: tuple[bytes, ...],
@@ -99,13 +92,11 @@ class DirectCoordinator:
             self.pending[token] = transfer
         return transfer
 
-    # Gỡ lần truyền khỏi các bảng trạng thái.
     def _discard(self, transfer: PendingTransfer) -> None:
         with self.lock:
             self.pending.pop(transfer.token, None)
             self.active.pop(transfer.token, None)
 
-    # Ghi một dòng payload và thời điểm byte đầu/cuối.
     def _append_output(
         self, transfer: PendingTransfer, data: bytes,
         wall_ns: int, mono_ns: int,
@@ -123,7 +114,6 @@ class DirectCoordinator:
         if len(data) > remaining:
             transfer.truncated = True
 
-    # Ghi nhận một dòng payload deterministic đã quan sát được.
     def _note_line(
         self, transfer: PendingTransfer, line: bytes,
         wall_ns: int, mono_ns: int,
@@ -138,7 +128,6 @@ class DirectCoordinator:
             transfer.content_complete_wall_ns = wall_ns
             transfer.content_complete_mono_ns = mono_ns
 
-    # Định tuyến một dòng theo tiền tố riêng của payload.
     def _route_output(self, data: bytes, wall_ns: int, mono_ns: int) -> None:
         active = list(self.active.values())
         if not active:
@@ -160,7 +149,6 @@ class DirectCoordinator:
         for transfer in active:
             transfer.ambiguous = True
 
-    # Phân phối một sự kiện parser tới lần truyền tương ứng.
     def feed(
         self, event: MarkerEvent, wall_ns: int, mono_ns: int
     ) -> None:
@@ -183,11 +171,8 @@ class DirectCoordinator:
             if event.kind == "output":
                 self._route_output(event.data, wall_ns, mono_ns)
 
-    # Đọc nội dung payload và dấu mốc từ viewport đã dựng lại.
     def _scan_screen(self, wall_ns: int, mono_ns: int) -> None:
         if self.screen is None:
-    # Với Mosh, viewport đã dựng lại là nguồn sự thật thay cho byte thô, vốn
-    # không giữ nguyên ranh giới dòng. Token riêng mỗi sample tránh lẫn mẫu.
             return
         with self.lock:
             waiting = list(self.pending.values())
@@ -201,9 +186,6 @@ class DirectCoordinator:
             prefixes.add(prefix)
 
         rows = self.screen.rows_with_prefixes(tuple(prefixes))
-        # Nội dung phải được ghi nhận trước dấu hoàn thành: dấu hoàn thành gỡ
-        # transfer khỏi hàng chờ và đánh thức `execute`, nên mọi dòng còn lại
-        # sau đó sẽ không bao giờ được đếm.
         for _row, prefix, line in rows:
             transfer = by_prefix.get(prefix)
             if transfer is not None:
@@ -216,7 +198,6 @@ class DirectCoordinator:
                 if event.kind in {"start", "done"}:
                     self.feed(event, wall_ns, mono_ns)
 
-    # Giải mã một khối byte vừa nhận.
     def feed_bytes(
         self, data: bytes, wall_ns: int | None = None, mono_ns: int | None = None
     ) -> None:
@@ -231,7 +212,6 @@ class DirectCoordinator:
         for event in self.decoder.feed(data):
             self.feed(event, wall_ns, mono_ns)
 
-    # Báo lỗi cho toàn bộ lần truyền đang chờ.
     def fail_all(self, message: str) -> None:
         with self.lock:
             transfers = list(self.pending.values())
@@ -241,7 +221,6 @@ class DirectCoordinator:
             transfer.error = message
             transfer.event.set()
 
-    # Gửi lệnh xuất payload thật và chờ dấu hoàn thành.
     def execute(
         self, request_id: str, command_text: str,
         line_prefix: bytes, timeout: float,
@@ -301,12 +280,9 @@ class DirectCoordinator:
             "output_truncated": transfer.truncated,
         }
 
-    # Chờ viewport vẽ nốt phần nội dung còn thiếu của một lần truyền.
     def _settle_content(self, transfer: PendingTransfer) -> None:
         expected = len(transfer.expected_lines)
         if not expected:
-    # Dấu hoàn thành có thể tới trước khi vài hàng cuối được vẽ. Vòng chờ này
-    # thoát ngay khi đủ nội dung; thời điểm ghi nhận vẫn là của khối byte.
             return
         deadline = time.monotonic() + self.content_settle
         while transfer.unique_matched < expected:
@@ -318,15 +294,12 @@ class DirectCoordinator:
                 return
             time.sleep(0.01)
 
-    # Kiểm tra Bash từ xa đã sẵn sàng nhận lệnh.
     def probe(self, request_id: str, timeout: float) -> None:
         self.execute(request_id, ":", b"__W2TT_NO_OUTPUT__", timeout)
 
 
 class DirectOutputStream:
-    """Cung cấp một vai trò truyền output của W2."""
 
-    # Gắn vai trò logic vào bộ điều phối vật lý.
     def __init__(
         self, role: str, coordinator: DirectCoordinator, wrap=None,
     ):
@@ -338,7 +311,6 @@ class DirectOutputStream:
         self.request_lock = threading.Lock()
         self.wrap = wrap
 
-    # Gửi tuần tự một lệnh output trên vai trò này.
     def execute(
         self, request_id: str, command: str,
         line_prefix: bytes, timeout: float,
@@ -352,9 +324,7 @@ class DirectOutputStream:
 
 
 class DirectW2Connection:
-    """Ghép workload W2 trực tiếp với transport dùng chung."""
 
-    # Khởi tạo connection và các vai trò output.
     def __init__(self, cfg: dict, protocol: str, roles: list[str], trial_tag: str):
         self.cfg = cfg
         self.protocol = protocol
@@ -367,7 +337,6 @@ class DirectW2Connection:
         self.closing = False
         self.audit = ConnectionAudit(protocol, False, 0, 0, 0, {}, [], {}, "chưa mở")
 
-    # Kiểm tra viewport đủ chỗ cho toàn bộ batch của kịch bản.
     def _check_viewport(self, columns: int, rows: int, minimum_rows: int) -> None:
         if columns < PAYLOAD_LINE_BYTES or rows < minimum_rows:
             raise ValueError(
@@ -376,7 +345,6 @@ class DirectW2Connection:
                 f"nhận columns={columns}, rows={rows}"
             )
 
-    # Tạo Bash thường trực cho từng mô hình transport.
     def _stream_specs(self) -> list[StreamSpec]:
         shell = self.cfg.get(
             "DIRECT_SHELL_COMMAND", "/bin/bash --noprofile --norc"
@@ -395,7 +363,6 @@ class DirectW2Connection:
             rows=rows,
         )]
 
-    # Đọc dữ liệu liên tục từ một stream vật lý.
     def _pump(self, coordinator: DirectCoordinator) -> None:
         raw_stream = coordinator.raw_stream
         while True:
@@ -418,7 +385,6 @@ class DirectW2Connection:
                     coordinator.fail_all(message)
                 return
 
-    # Mở transport, Bash và kiểm tra sẵn sàng song song.
     def open(self, timeout: float) -> dict[str, DirectOutputStream]:
         self.transport = open_multiplex_connection(
             self.cfg, self.protocol, self._stream_specs(), self.trial_tag
@@ -474,7 +440,6 @@ class DirectW2Connection:
                 future.result()
         return self.streams
 
-    # Xóa trạng thái terminal và xác nhận buffer đã sạch sau warm-up.
     def prepare_workload(self, timeout: float) -> None:
         with ThreadPoolExecutor(max_workers=len(self.coordinators)) as pool:
             futures = [
@@ -490,7 +455,6 @@ class DirectW2Connection:
             for future in futures:
                 future.result()
 
-    # Đóng Bash và connection sau trial.
     def close(self) -> None:
         self.closing = True
         sent: set[int] = set()
@@ -507,7 +471,6 @@ class DirectW2Connection:
             self.transport.close()
 
 
-# Tạo connection W2 gửi lệnh trực tiếp.
 def open_direct_w2_connection(
     cfg: dict, protocol: str, roles: list[str], trial_tag: str
 ) -> DirectW2Connection:

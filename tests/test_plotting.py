@@ -1,9 +1,4 @@
-"""Hình phải phản ánh trung thực ma trận thí nghiệm.
-
-Một giao thức vắng mặt ở kịch bản nào đó là thông tin về thiết kế thí nghiệm,
-không phải dữ liệu thiếu. Hình không được lấp chỗ trống bằng cột 0 hay bằng giá
-trị lặp từ kịch bản khác.
-"""
+# Hình phải phản ánh trung thực ma trận thí nghiệm.
 
 from __future__ import annotations
 
@@ -39,7 +34,6 @@ class GroupedBarTests(unittest.TestCase):
             Series("mosh", [40.0, None, None]),
         ]
         grouped_bars(self.axis, ["S1", "S2", "S4"], series)
-        # Bốn giá trị thật, không phải sáu: hai ô None không sinh cột nào.
         self.assertEqual(len(self.axis.patches), 4)
 
     def test_no_bar_has_zero_height_as_a_placeholder(self):
@@ -48,7 +42,6 @@ class GroupedBarTests(unittest.TestCase):
         self.assertTrue(all(bar.get_height() > 0 for bar in self.axis.patches))
 
     def test_present_protocols_are_centred_in_their_group(self):
-        """Nhóm phải căn giữa lại, nếu không người đọc tưởng phép đo bị mất."""
         series = [
             Series("ssh", [1.0, 1.0]),
             Series("ssh3", [1.0, 1.0]),
@@ -106,7 +99,6 @@ class PerStreamPanelTests(unittest.TestCase):
         rows[("mosh", "S1", "output_0")] = {"mean_ms": "99.0"}
         return rows
 
-    # Mỗi stream phải có một cột riêng, không bị gộp lại theo giao thức.
     def test_one_bar_per_stream(self):
         figure = per_stream_panels(
             self.SCENARIOS, self._lookup(), "mean_ms", ("ssh", "ssh3", "mosh"),
@@ -116,7 +108,6 @@ class PerStreamPanelTests(unittest.TestCase):
         self.assertEqual(counts, [3, 4, 8])
         plt.close(figure)
 
-    # Giao thức vắng mặt ở một kịch bản thì không được vẽ cột rỗng ở đó.
     def test_absent_protocol_draws_no_bar(self):
         figure = per_stream_panels(
             self.SCENARIOS, self._lookup(), "mean_ms", ("ssh", "ssh3", "mosh"),
@@ -128,7 +119,6 @@ class PerStreamPanelTests(unittest.TestCase):
         self.assertFalse(any("Mosh" in item for item in labels))
         plt.close(figure)
 
-    # Panel nhiều stream phải rộng hơn panel ít stream.
     def test_panel_width_scales_with_stream_count(self):
         figure = per_stream_panels(
             self.SCENARIOS, self._lookup(), "mean_ms", ("ssh", "ssh3", "mosh"),
@@ -138,7 +128,6 @@ class PerStreamPanelTests(unittest.TestCase):
         self.assertLess(widths[0], widths[2])
         plt.close(figure)
 
-    # Ô không có số liệu thì bỏ qua, không vẽ cột 0.
     def test_missing_value_skipped(self):
         lookup = self._lookup()
         lookup[("ssh", "S1", "output_0")] = {"mean_ms": ""}

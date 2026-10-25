@@ -1,4 +1,4 @@
-"""Load and index the deterministic 100-character W4 editing probe."""
+# Nạp và đánh số probe sửa văn bản 100 ký tự xác định của W4.
 
 from __future__ import annotations
 

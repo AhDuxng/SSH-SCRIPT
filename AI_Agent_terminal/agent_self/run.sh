@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Chạy một workload "agent tự nối" từ PC (client), trong tmux:
-#   bash agent_self/run.sh <w1|w2|w3|w4> [config.env]
-# Biến tuỳ chọn: TRIAL_RANGE=1-2  AGENT_SELF_RESULT_DIR=artifacts/w2_self_low
+# Chạy một workload "agent tự nối" từ PC (client) trong tmux.
+
 set -euo pipefail
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_DIR="$(cd "$PROJECT_DIR/.." && pwd)"
@@ -23,7 +22,6 @@ echo "== kiểm tra: $TARGET, model ${MODEL}, workload ${WL}"
 [[ -x ../stream_mux/bin/ssh3-mux-stdio ]] && echo "ssh3 client ok" || { echo "thiếu ../stream_mux/bin/ssh3-mux-stdio"; exit 2; }
 curl -s --max-time 5 http://127.0.0.1:11434/api/tags | grep -q "\"${MODEL}\"" && echo "Ollama + ${MODEL} ok" || { echo "Ollama chưa có ${MODEL}"; exit 2; }
 
-# Payload tạo bằng generator GỐC (ngoài khoảng đo), gieo lên máy đích và kiểm SHA-256.
 if [[ "$WL" == "w2" ]]; then
   python3 "$REPO_DIR/w2-mux-tt/tools/generate_payloads.py" agent_self/payloads/w2 >/dev/null
   "${SSH[@]}" "$TARGET" "mkdir -p /tmp/w2_mux_tt_payloads"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the deterministic 1 MiB W4 background payload."""
+# Tạo payload nền 1 MiB xác định của W4.
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from pathlib import Path
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_DIR / "src"))
 
-from constants import (  # noqa: E402
+from constants import (
     PAYLOAD_BYTES, PAYLOAD_LINE_BYTES, PAYLOAD_LINES, PAYLOAD_NAME,
     PAYLOAD_PREFIX, PAYLOAD_SHA256,
 )

@@ -1,17 +1,4 @@
-"""Nạp mã nguồn W1–W4 gốc để IMPORT và GỌI LẠI, không sao chép, không sửa.
-
-Bốn workload gốc dùng import phẳng (`from constants import COMMANDS`,
-`from framing import ...`) và trùng tên module với nhau (`constants`, `trial`,
-`framing`, `terminal_screen`). Chạy một workload mỗi tiến trình thì không sao,
-nhưng test, bộ render prompt và bộ phân tích cần nhiều workload cùng lúc. Bộ
-nạp này exec từng tệp nguồn dưới tên `<prefix>.<module>` và tạm thời đăng ký
-cả tên trần trong `sys.modules` đúng lúc các import phẳng cần tới, rồi gỡ tên
-trần đi. `from x import y` sao chép binding ngay khi import nên gỡ sau là an
-toàn.
-
-Mọi module trả về là chính module gốc, đọc từ `wN-mux-tt/src/`; không có dòng
-nào của chúng được chép vào cây `AI_Agent_terminal/`.
-"""
+# Nạp mã nguồn W1–W4 gốc để IMPORT và GỌI LẠI, không sao chép, không sửa.
 
 from __future__ import annotations
 
@@ -23,17 +10,12 @@ from types import SimpleNamespace
 
 REPO_DIR = Path(__file__).resolve().parents[1]
 
-# Thứ tự nạp theo phụ thuộc nội bộ của từng workload. Tên trần trùng nhau giữa
-# các workload là lý do tồn tại của bộ nạp này.
 _LAYOUT = {
     "w1": ("w1-mux-tt", ("constants", "framing", "stream_adapter", "trial")),
-    # run_w2 chỉ để dùng lại `load_payloads` (kiểm manifest payload).
     "w2": ("w2-mux-tt", ("constants", "framing", "terminal_screen",
                          "stream_adapter", "trial", "run_w2")),
     "w3": ("w3-mux-tt", ("constants", "terminal_screen", "interactive",
                          "probe", "trial")),
-    # W4 mượn parser VT100 của W3 (run_w4.py thêm w3-mux-tt/src vào sys.path);
-    # `terminal_io` của W4 import `terminal_screen` nên phải đặt alias trước.
     "w4": ("w4-mux-tt", ("constants", "probe", "background", "terminal_io",
                          "trial")),
 }
@@ -55,7 +37,6 @@ def _exec_module(qualname: str, path: Path):
 
 
 def load(workload: str) -> SimpleNamespace:
-    """Trả về namespace các module gốc của một workload: `load("w1").trial`."""
     workload = workload.lower()
     if workload not in _LAYOUT:
         raise ValueError(f"workload không hợp lệ: {workload!r}")
@@ -71,7 +52,6 @@ def load(workload: str) -> SimpleNamespace:
         loaded: dict[str, object] = {}
         try:
             if workload == "w4":
-                # Đúng như run_w4.py: parser màn hình lấy từ W3.
                 sys.modules["terminal_screen"] = load("w3").terminal_screen
             for name in order:
                 module = _exec_module(f"agent_terminal_src.{workload}.{name}",
@@ -80,7 +60,6 @@ def load(workload: str) -> SimpleNamespace:
                 aliases[name] = module
                 loaded[name] = module
         finally:
-            # Gỡ tên trần: trả lại trạng thái trước khi nạp.
             for name, previous in saved.items():
                 if previous is None:
                     sys.modules.pop(name, None)

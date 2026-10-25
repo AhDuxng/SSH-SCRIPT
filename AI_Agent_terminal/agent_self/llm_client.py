@@ -1,17 +1,4 @@
-"""Client LLM tối giản, thư viện chuẩn; đo `api_ms` cho từng request.
-
-Hai giao thức dây:
-
-- `ollama` (mặc định): `/api/chat` gốc của Ollama. Cần cho ba yêu cầu của mục
-  4.4: `options.num_ctx`, `keep_alive` và `prompt_eval_count` (kiểm không
-  request nào bị cắt ngữ cảnh). Trả thêm `load_duration` để phát hiện model bị
-  nạp lại giữa hai lượt (nếu có, thời gian nạp lẫn vào think_ms).
-- `openai`: `/v1/chat/completions` (OpenAI-compatible) cho backend khác; không
-  đặt được num_ctx/keep_alive, `prompt_tokens` lấy từ `usage`.
-
-`OPENAI_BASE_URL` là gốc, ví dụ `http://127.0.0.1:11434`. Ollama phục vụ trên
-`lo` nên lưu lượng agent↔LLM không đi qua giao diện mang qdisc (mục 2.2).
-"""
+# Client LLM tối giản, thư viện chuẩn; đo `api_ms` cho từng request.
 
 from __future__ import annotations
 
@@ -24,7 +11,7 @@ import urllib.request
 
 
 class LLMError(Exception):
-    """Không gọi được model; thông điệp đủ để chẩn đoán."""
+    pass
 
 
 class LLMClient:
@@ -43,7 +30,6 @@ class LLMClient:
         self.keep_alive = keep_alive
         self.timeout = timeout
         self.requests = 0
-        # Ghi từng request/response JSON ra thư mục (audit prompt, tái tạo lỗi).
         self.debug_dir = debug_dir
         self._lock = threading.Lock()
 
@@ -81,7 +67,6 @@ class LLMClient:
         except (TimeoutError, OSError) as exc:
             raise LLMError(f"lỗi khi gọi {self.base_url}: {exc!r}") from None
 
-    # Kiểm Ollama sống và model đã có (preflight). Trả (ok, chi tiết, digest).
     def check(self) -> tuple:
         try:
             with urllib.request.urlopen(f"{self.base_url}/api/tags", timeout=15) as response:
@@ -102,7 +87,6 @@ class LLMClient:
         except Exception:
             return ""
 
-    # Một request; trả (text, tool_calls, stats). stats luôn có api_ms.
     def chat(self, messages: list, tools: list) -> tuple:
         self.requests += 1
         started = time.perf_counter_ns()

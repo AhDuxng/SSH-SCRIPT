@@ -1,9 +1,4 @@
-"""Đọc và kiểm tra cấu hình thí nghiệm.
-
-Cấu hình được kiểm tra đầy đủ **trước** khi mở connection đầu tiên. Một thí
-nghiệm chạy nhiều giờ không được phép hỏng giữa chừng vì một giá trị sai kiểu
-hoặc một tổ hợp giao thức/kịch bản không tồn tại.
-"""
+# Đọc và kiểm tra cấu hình thí nghiệm.
 
 from __future__ import annotations
 
@@ -21,12 +16,11 @@ from .experiment import (
 
 
 class ConfigurationError(ValueError):
-    """Cấu hình không hợp lệ, kèm tên khoá và nguồn để sửa được ngay."""
+    pass
 
 
 @dataclass(frozen=True)
 class Settings:
-    """Truy cập có kiểu vào một tệp cấu hình KEY=VALUE."""
 
     values: dict[str, str]
     source: Path
@@ -85,7 +79,6 @@ class Settings:
 
 @dataclass(frozen=True)
 class ExperimentPlan:
-    """Phần cấu hình chung cho mọi workload, đã được kiểm tra."""
 
     protocols: tuple[str, ...]
     editors: tuple[str, ...]
@@ -103,14 +96,10 @@ class ExperimentPlan:
         return len(self.matrix) * self.trials
 
 
-# Đọc một cờ boolean từ dict cấu hình thô.
 def cfg_bool(values: dict, key: str, default: str = "0") -> bool:
-    """Dành cho các tầng vẫn nhận dict thô thay vì `Settings`."""
     return values.get(key, default).strip().lower() in {"1", "true", "yes", "on"}
 
 
-# Khoá điều khiển lần chạy: môi trường ghi đè được kể cả khi config.env không
-# khai báo, để smoke-test và ablation không phải sửa tệp cấu hình.
 ENVIRONMENT_ONLY_KEYS = (
     "RUN_ID",
     "RESULT_DIR",
@@ -122,7 +111,6 @@ ENVIRONMENT_ONLY_KEYS = (
 )
 
 
-# Đọc tệp KEY=VALUE; biến môi trường cùng tên được ưu tiên.
 def load_settings(path) -> Settings:
     source = Path(path)
     if not source.exists():
@@ -143,7 +131,6 @@ def load_settings(path) -> Settings:
     return Settings(values, source.resolve())
 
 
-# Dựng kế hoạch thí nghiệm chung và loại trước mọi tổ hợp không hợp lệ.
 def build_plan(
     settings: Settings,
     scenarios: dict[str, Scenario],
@@ -153,9 +140,6 @@ def build_plan(
     run_id: str = "",
     supported_protocols=KNOWN_PROTOCOLS,
 ) -> ExperimentPlan:
-    # `supported_protocols` là danh sách của workload, có thể hẹp hơn tập giao
-    # thức mà transport hỗ trợ: W4 không đánh giá Mosh vì kịch bản tải nền cần
-    # workload chạy song song với editor.
     protocols = settings.csv_list("PROTOCOLS", supported_protocols)
     unknown = sorted(set(protocols) - set(supported_protocols))
     if unknown:

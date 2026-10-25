@@ -1,4 +1,4 @@
-"""Khai báo workload, payload và schema kết quả W2."""
+# Khai báo workload, payload và schema kết quả W2.
 
 PAYLOAD_BYTES = 102_400
 PAYLOAD_LINE_BYTES = 4_096

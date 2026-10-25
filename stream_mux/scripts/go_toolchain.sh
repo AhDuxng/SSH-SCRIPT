@@ -1,14 +1,8 @@
 #!/usr/bin/env bash
 # Chọn toolchain Go dùng để build SSH3.
-#
-# Vấn đề thực tế: PATH của phiên SSH không tương tác thường bắt được bản Go
-# cũ ở /usr/bin trong khi bản mới nằm ở /usr/local/go/bin. Chọn theo phiên
-# bản cao nhất chứ không theo đường dẫn, để không vô tình hạ cấp trên máy đã
-# cài ngược lại.
 
 STREAM_MUX_GO_MIN_MINOR="${STREAM_MUX_GO_MIN_MINOR:-21}"
 
-# In ra số minor của một binary go, rỗng nếu không đọc được.
 stream_mux_go_minor() {
     local binary="$1" raw
     [[ -x "$binary" ]] || return 1
@@ -17,7 +11,6 @@ stream_mux_go_minor() {
     printf '%s' "$raw" | sed -n 's/^go1\.\([0-9]*\).*/\1/p'
 }
 
-# Đặt PATH trỏ tới bản Go mới nhất >= yêu cầu; thoát 2 nếu không có bản nào.
 stream_mux_require_go() {
     local candidates=() best="" best_minor=-1 binary minor found=""
     candidates+=("$(command -v go 2>/dev/null || true)")

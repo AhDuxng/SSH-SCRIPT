@@ -1,29 +1,5 @@
 #!/usr/bin/env python3
-"""`mux`: công cụ dòng lệnh để agent tự mở MỘT connection MỚI với N stream, làm đúng MỘT
-đơn vị công việc của workload gốc trên mọi stream cùng lúc, rồi đóng connection.
-
-    mux w1 <ssh|ssh3> --streams N '<lệnh W1>'
-    mux w2 <ssh|ssh3|mosh> --streams N
-    mux w3 <ssh|ssh3|mosh> --streams N --editor <vim|nano> --line K
-    mux w4 <ssh|ssh3> --scenario <CMD|OUTPUT|MIX> --editor <vim|nano> --line K
-
-Mỗi lần gọi = một vòng "nối → làm → ngắt", như một lần `ssh host 'lệnh'` ở W1-S1. SSH3 không
-có lệnh gốc nào mở nhiều stream trên một connection, và W2/W3/W4 cần phép đo gốc (đủ nội
-dung, độ trễ từng phím, tải nền) nên phải qua cầu nối này. `mux` KHÔNG tự đo gì mới: nó gọi
-đúng mã gốc (không sửa dòng nào):
-
-- w1: `w1-mux-tt/src/stream_adapter.py::open_direct_w1_connection` + `DirectCoordinator.execute`
-      (marker START/DONE, `latency_ms`), mọi stream thả cùng lúc qua một barrier.
-- w2: `w2-mux-tt/src/trial.py::run_trial` với 1 mẫu mỗi stream (barrier mỗi mẫu, kiểm đủ
-      byte/dòng/SHA-256; Mosh dựng lại màn hình 4096×128 như gốc).
-- w3: `w3-mux-tt/src/trial.py::run_trial` với probe = dòng K của probe gốc (từng phím, nhịp
-      0,2 s, echo từng phím, barrier giữa các stream).
-- w4: `w4-mux-tt/src/trial.py::run_trial` với probe = dòng K (editor + tải nền gốc, lưu tệp
-      và kiểm nội dung cuối).
-
-Cấu hình = `$MUX_CONFIG` (transport, máy đích) + `params/wN.env` (tham số gốc của workload).
-Số liệu chi tiết ghi JSON Lines vào `$MUX_LOG`, gắn `$W_CALL_NO` và `$MUX_TAG`.
-"""
+# `mux`: mở một connection mới với N stream, làm một đơn vị công việc của W1–W4 trên mọi stream rồi đóng.
 
 from __future__ import annotations
 
@@ -35,11 +11,11 @@ import threading
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PROJECT_DIR = HERE.parent                  # AI_Agent_terminal (cạnh stream_mux)
+PROJECT_DIR = HERE.parent
 REPO_DIR = PROJECT_DIR.parent
 sys.path.insert(0, str(REPO_DIR))
 
-from AI_Agent_terminal.agent_self.clock import mono_ns  # noqa: E402
+from AI_Agent_terminal.agent_self.clock import mono_ns
 
 STARTED_NS = mono_ns()
 
@@ -60,10 +36,7 @@ def parse_env(path: Path) -> dict:
 
 def load_cfg(workload: str) -> dict:
     cfg = parse_env(Path(os.environ["MUX_CONFIG"]))
-    cfg.update(parse_env(HERE / "params" / f"{workload}.env"))   # tham số gốc thắng
-    # W1/W2: mỗi lần gọi là một connection mới, không warm-up (như một lần `ssh host 'lệnh'`).
-    # W3/W4 GIỮ warm-up gốc: editor phải vẽ xong và con trỏ về gốc trước phím đầu (đã đo:
-    # warm-up 0 thì phím đầu W4 timeout vì con trỏ còn ở thanh trạng thái nano).
+    cfg.update(parse_env(HERE / "params" / f"{workload}.env"))
     if workload in ("w1", "w2"):
         cfg["WARMUP_SECONDS"] = cfg.get("AGENT_SELF_WARMUP_SECONDS", "0")
     cfg["LIVE_PROGRESS"] = "0"
@@ -73,7 +46,6 @@ def load_cfg(workload: str) -> dict:
         cfg["SAMPLES_PER_STREAM_PER_TRIAL"] = "1"
     if workload == "w4":
         cfg["PAYLOAD_DIR"] = str(HERE / "payloads" / "w4")
-        # Giữ stream sau khi in nội dung cuối; chỉ cần > FINAL_OUTPUT_TIMEOUT (W4 không có Mosh).
         cfg.setdefault("FINAL_OUTPUT_HOLD_SECONDS", "5")
     return cfg
 
@@ -93,7 +65,6 @@ def trial_dict(scenario: str, protocol: str, streams: int, editor: str = "") -> 
 
 
 class SubProbe:
-    """Một dòng của probe gốc, giữ nguyên chỉ số từng ký tự (ProbeItem gốc)."""
 
     def __init__(self, source, line: int):
         self._items = [item for item in source.items() if item.line == line]
@@ -134,12 +105,11 @@ def audit_fields(audit) -> dict:
             "audit_note": str(audit.get("note", ""))[:300]}
 
 
-# ---------------------------------------------------------------- W1
 def run_w1(args, log: Log) -> int:
     from AI_Agent_terminal import sources
     w1 = sources.load("w1")
     cfg = load_cfg("w1")
-    os.chdir(PROJECT_DIR)              # SSH3_MUX_BIN tương đối "../stream_mux/bin/…"
+    os.chdir(PROJECT_DIR)
     scenario = {1: "W1-S1", 2: "W1-S2", 4: "W1-S4"}.get(args.streams, f"W1-S{args.streams}")
     trial = trial_dict(scenario, args.protocol, args.streams)
     roles = [f"command_{index}" for index in range(args.streams)]
@@ -161,7 +131,7 @@ def run_w1(args, log: Log) -> int:
             try:
                 result = streams[role].execute(f"{trial['trial_id']}:{role}", args.command, timeout)
                 results[role] = ("completed", result, start, mono_ns(), "")
-            except Exception as exc:          # TimeoutError / RuntimeError của primitive gốc
+            except Exception as exc:
                 results[role] = ("timeout" if isinstance(exc, TimeoutError) else "failure",
                                  None, start, mono_ns(), repr(exc)[:200])
 
@@ -213,7 +183,6 @@ def timing(t_open0: int, t_open1: int, t_work1: int, t_close1: int) -> dict:
             "close_ms": f"{(t_close1 - t_work1) / 1e6:.3f}"}
 
 
-# ---------------------------------------------------------------- W2
 def run_w2(args, log: Log) -> int:
     from AI_Agent_terminal import sources
     w2 = sources.load("w2")
@@ -241,7 +210,6 @@ def run_w2(args, log: Log) -> int:
     return 0 if ok else 2
 
 
-# ---------------------------------------------------------------- W3
 def run_w3(args, log: Log) -> int:
     from AI_Agent_terminal import sources
     w3 = sources.load("w3")
@@ -271,7 +239,6 @@ def run_w3(args, log: Log) -> int:
     return 0 if trial_row.get("ready_streams") else 2
 
 
-# ---------------------------------------------------------------- W4
 def run_w4(args, log: Log) -> int:
     from AI_Agent_terminal import sources
     w4 = sources.load("w4")

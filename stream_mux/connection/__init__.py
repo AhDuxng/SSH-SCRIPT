@@ -1,4 +1,4 @@
-"""Khởi tạo connection từ đặc tả do workload truyền vào."""
+# Khởi tạo connection từ đặc tả do workload truyền vào.
 
 from .base import (
     ConnectionAudit,
@@ -12,7 +12,6 @@ from .ssh import SSHConnection
 from .ssh3 import SSH3Connection
 
 
-# Chọn transport và tạo một connection multiplex.
 def open_multiplex_connection(
     cfg: dict, protocol: str, specs: list[StreamSpec], trial_tag: str
 ) -> MultiplexConnection:

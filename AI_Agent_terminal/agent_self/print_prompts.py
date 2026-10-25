@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""In prompt đã render.
-
-    print_prompts.py config.env W3 W3-I2 ssh3 vim     một prompt
-    print_prompts.py config.env --md > PROMPTS.md     toàn bộ, dạng Markdown (sinh PROMPTS.md)
-"""
+# In prompt đã render.
 
 from __future__ import annotations
 
@@ -11,8 +7,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from AI_Agent_terminal.agent_self import prompts as P  # noqa: E402
-from AI_Agent_terminal.agent_self.run import load_config  # noqa: E402
+from AI_Agent_terminal.agent_self import prompts as P
+from AI_Agent_terminal.agent_self.run import load_config
 
 HEADER = """# Prompt — agent tự nối (AI_Agent_terminal/agent_self)
 

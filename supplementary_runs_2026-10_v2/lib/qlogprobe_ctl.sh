@@ -1,15 +1,6 @@
 #!/usr/bin/env bash
-# Chạy TRÊN SERVER (sample_runs.sh tự chép sang /tmp và gọi qua ssh -t).
-# Mở một ssh3-server THỨ HAI có bật qlog ở cổng riêng, không đụng service đang chạy.
-# Cách này giống lần đo qlog trên đường chính (cổng 4433, đường dẫn /qlogprobe).
-#
-#   bash qlogprobe_ctl.sh start <port> <qlog-dir>
-#   bash qlogprobe_ctl.sh stop  <port> <qlog-dir>
-#
-# Lệnh khởi động lấy từ ExecStart của ssh3-server.service hoặc ssh3.service,
-# chỉ thay -bind và -url-path. Vì vậy binary, chứng chỉ và thuật toán congestion
-# control giống hệt server dùng trong các lần đo chính.
-# sudo sẽ hỏi mật khẩu trên terminal. Script không đọc và không lưu mật khẩu.
+# Chạy trên server: bật/tắt qlog probe cho các lần chạy bổ sung.
+
 set -euo pipefail
 export PATH="$PATH:/usr/sbin:/sbin"
 
@@ -23,8 +14,6 @@ case "$cmd" in
 start)
   unit=""
   exec_line=""
-  # Ưu tiên unit ĐANG chạy (Pi server đường chính có ssh3-server.service lỗi lặp lại,
-  # còn ssh3.service mới là bên phục vụ cổng 443); nếu không unit nào active thì lấy unit đầu tiên có ExecStart.
   for want in active any; do
     for u in ssh3-server ssh3; do
       s="$(systemctl show -p ExecStart --value "$u.service" 2>/dev/null || true)"
@@ -52,7 +41,6 @@ start)
   sudo mkdir -p "$dir"
   sudo bash -c "cd '$wd' && QLOGDIR='$dir' setsid nohup $argv >'$logfile' 2>&1 </dev/null & echo \$! >'$pidfile'"
   sleep 2
-  # $! là PID của setsid; setsid tự fork khi nó là trưởng nhóm tiến trình, nên lấy PID thật của server.
   real=""
   for p in $(pgrep -x ssh3-server || true); do
     tr '\0' ' ' </proc/"$p"/cmdline | grep -q -- "-bind 0.0.0.0:$port -url-path /qlogprobe" && real="$p"
@@ -67,8 +55,6 @@ start)
   echo "[probe] đang chạy, pid $pid, qlog -> $dir"
   ;;
 stop)
-  # Server chỉ xả qlog của một kết nối khi kết nối đó đóng; SIGTERM sớm hơn làm cụt đuôi tệp.
-  # Chờ mọi tệp kết thúc bằng connection_closed (client đóng hẳn, hoặc idle timeout), tối đa 90 s.
   for _ in $(seq 1 90); do
     open=0
     for f in "$dir"/*.sqlog; do
@@ -81,7 +67,6 @@ stop)
   echo "[probe] kết nối còn mở khi dừng: $open"
   if [[ -f "$pidfile" ]]; then
     pid="$(cat "$pidfile")"
-    # qlog chỉ đầy đủ sau khi tiến trình thoát (bufio giữ phần cuối), nên dùng SIGTERM.
     sudo kill -TERM "$pid" 2>/dev/null || true
     for _ in $(seq 1 20); do
       sudo kill -0 "$pid" 2>/dev/null || break

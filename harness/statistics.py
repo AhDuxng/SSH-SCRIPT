@@ -1,9 +1,4 @@
-"""Thống kê dùng chung cho mọi workload.
-
-Công thức được giữ nguyên như các bản cài đặt rời rạc trước đây; module này chỉ
-gom chúng về một chỗ để bốn workload không còn bốn phiên bản có thể trôi khác
-nhau. Không thêm phép thống kê mới nếu phương pháp đo chưa yêu cầu.
-"""
+# Thống kê dùng chung cho mọi workload.
 
 from __future__ import annotations
 
@@ -11,20 +6,16 @@ import math
 import statistics
 from dataclasses import dataclass
 
-# Số chữ số thập phân của mọi giá trị mili giây và phần trăm trong kết quả.
 DECIMALS = 3
 
 
-# Định dạng một số thực, giữ ô trống khi không có dữ liệu.
 def fmt(value) -> str:
     if value is None or value == "":
         return ""
     return f"{float(value):.{DECIMALS}f}"
 
 
-# Percentile theo nội suy tuyến tính giữa hai phần tử liền kề.
 def percentile(values, probability: float):
-    """Trả về "" khi không có mẫu nào, để bảng kết quả giữ ô trống thay vì 0."""
     ordered = sorted(values)
     if not ordered:
         return ""
@@ -37,7 +28,6 @@ def percentile(values, probability: float):
 
 @dataclass(frozen=True)
 class LatencySummary:
-    """Tóm tắt phân bố độ trễ của một nhóm mẫu đã hoàn thành."""
 
     count: int
     mean_ms: str
@@ -45,7 +35,6 @@ class LatencySummary:
     p95_ms: str
     p99_ms: str
 
-    # Trải phẳng thành các cột CSV với tiền tố cho trước.
     def as_columns(self, prefix: str = "") -> dict[str, str]:
         return {
             f"{prefix}n": self.count,
@@ -56,7 +45,6 @@ class LatencySummary:
         }
 
 
-# Tính Mean, Median, P95 và P99 của một tập độ trễ.
 def summarize_latency(values) -> LatencySummary:
     values = [float(item) for item in values]
     return LatencySummary(
@@ -68,7 +56,6 @@ def summarize_latency(values) -> LatencySummary:
     )
 
 
-# Bốn cột độ trễ quen thuộc dưới dạng dict, đơn vị nằm trong tên cột.
 def latency_stats(values) -> dict[str, str]:
     summary = summarize_latency(values)
     return {
@@ -79,21 +66,17 @@ def latency_stats(values) -> dict[str, str]:
     }
 
 
-# Tỷ lệ phần trăm, giữ ô trống khi mẫu số bằng không.
 def rate_pct(numerator, denominator) -> str:
     if not denominator:
         return ""
     return fmt(100.0 * numerator / denominator)
 
 
-# Trung bình cộng của một cột phần trăm đã lưu dưới dạng chuỗi.
 def mean_pct(values) -> str:
     numbers = [float(item) for item in values if item not in (None, "")]
     return fmt(statistics.mean(numbers)) if numbers else ""
 
 
-# Lấy cột số từ các hàng CSV, bỏ qua ô trống. Người gọi phải tự báo cáo
-# completion rate, nếu không phân bố độ trễ sẽ thiên lệch.
 def column(rows, name: str, predicate=None) -> list[float]:
     output = []
     for row in rows:

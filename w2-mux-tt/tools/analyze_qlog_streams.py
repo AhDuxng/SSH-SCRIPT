@@ -1,30 +1,5 @@
 #!/usr/bin/env python3
-"""Ba đại lượng mà `analyze_qlog.py` chưa trích: pacing, chia lượt giữa các
-stream, và chi phí phục hồi mất gói.
-
-Tệp RIÊNG chứ không sửa `analyze_qlog.py`, vì tệp đó đang được `run_w2.sh` gọi
-trong mọi lần đo và cột của nó đã đi vào kết quả cũ. Thêm cột vào đó là đổi
-schema của dữ liệu đã thu.
-
-Ba câu hỏi, và vì sao qlog trả lời được:
-
-1. **Chia lượt gửi giữa các stream.** Mỗi `stream` frame mang `stream_id`, nên
-   thứ tự frame chính là thứ tự bên gửi xếp lượt. Đo được: quic-go đổi stream
-   ở gần như MỌI frame (2871 lần đổi trên 3056 frame, độ dài một lượt trung vị
-   là 1 frame) — tức round-robin rất mịn, không gom lô theo stream.
-
-2. **Pacing.** Khoảng cách thời gian giữa các gói liên tiếp. Ở qlog bên GỬI,
-   đây là pacing thật. Ở qlog bên NHẬN, nó đã bị mạng làm méo, nên chỉ đọc
-   được mức độ "tới theo cụm", không đọc được pacer đặt khoảng cách bao nhiêu.
-
-3. **Phục hồi mất gói.** `recovery:packet_lost` kèm `trigger` phân biệt
-   `reordering_threshold` với `time_threshold`; PTO đếm từ
-   `recovery:loss_timer_updated`. Cả hai chỉ có ở qlog bên GỬI — bên nhận
-   không tuyên bố mất gói.
-
-Dùng:
-    python3 tools/analyze_qlog_streams.py <thư-mục-qlog> [thư-mục-ra]
-"""
+"""Trích pacing, chia lượt giữa các stream và phục hồi mất gói từ qlog; dùng: python3 tools/analyze_qlog_streams.py <thư-mục-qlog> [thư-mục-ra]"""
 
 from __future__ import annotations
 
@@ -34,12 +9,10 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-# Hai gói tới cách nhau dưới ngưỡng này coi như thuộc cùng một cụm phát.
 BURST_GAP_MS = 0.2
 
 
 def read_events(path: Path) -> list[dict]:
-    """Đọc .sqlog (JSON-SEQ: mỗi dòng một bản ghi, có thể mở đầu bằng 0x1e)."""
     events = []
     with path.open(errors="replace") as handle:
         for line in handle:
@@ -54,7 +27,6 @@ def read_events(path: Path) -> list[dict]:
 
 
 def stream_schedule(events: list[dict], direction: str) -> dict:
-    """Thứ tự bên gửi xếp lượt giữa các stream."""
     name = f"transport:packet_{direction}"
     order: list[int] = []
     per_stream: dict[int, int] = defaultdict(int)
@@ -68,7 +40,6 @@ def stream_schedule(events: list[dict], direction: str) -> dict:
     if not order:
         return {}
 
-    # Gom các frame liên tiếp cùng stream thành một "lượt".
     runs = [[order[0], 1]]
     for sid in order[1:]:
         if sid == runs[-1][0]:
@@ -77,8 +48,6 @@ def stream_schedule(events: list[dict], direction: str) -> dict:
             runs.append([sid, 1])
     lengths = [n for _, n in runs]
 
-    # Chỉ tính cân bằng trên các stream CHỞ DỮ LIỆU. Stream điều khiển chỉ vài
-    # chục byte sẽ kéo tỷ lệ xuống và làm con số vô nghĩa.
     payload = {k: v for k, v in per_stream.items() if v >= 1024}
     balance = (min(payload.values()) / max(payload.values())
                if len(payload) > 1 else "")
@@ -117,7 +86,6 @@ def pacing(events: list[dict], direction: str) -> dict:
 
 
 def recovery(events: list[dict]) -> dict:
-    """Chi phí phục hồi mất gói. Chỉ có ý nghĩa ở qlog bên GỬI."""
     lost: Counter = Counter()
     lost_numbers: set = set()
     acked_numbers: set = set()
@@ -138,7 +106,6 @@ def recovery(events: list[dict]) -> dict:
         elif name == "recovery:metrics_updated" and "congestion_window" in data:
             cwnd.append(data["congestion_window"])
         elif name == "transport:packet_received":
-            # ACK frame cho biết bên kia đã nhận những packet number nào.
             for frame in data.get("frames", []) or []:
                 if frame.get("frame_type") != "ack":
                     continue
@@ -149,8 +116,6 @@ def recovery(events: list[dict]) -> dict:
                         if high - low <= 10000:
                             acked_numbers.update(range(low, high + 1))
 
-    # Phát lại GIẢ: gói bị tuyên bố mất nhưng sau đó vẫn được ACK. Đây là chi
-    # phí thuần tuý lãng phí, và là con số `BURST_ANALYSIS.md` nói còn thiếu.
     spurious = len(lost_numbers & acked_numbers)
     return {
         "packets_lost": sum(lost.values()),
@@ -181,8 +146,6 @@ def main(argv: list[str]) -> int:
     for path in files:
         events = read_events(path)
         role = "server" if "_server_" in path.name else "client"
-        # Bên gửi payload phát `packet_sent`; bên nhận thấy `packet_received`.
-        # Chọn chiều nào chở nhiều stream frame hơn thì đó là chiều dữ liệu.
         sent = stream_schedule(events, "sent")
         received = stream_schedule(events, "received")
         direction = ("sent" if sent.get("frames", 0) >= received.get("frames", 0)

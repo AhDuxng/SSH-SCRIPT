@@ -1,3 +1,5 @@
+# Kiểm thử parser màn hình VT100/xterm của W3.
+
 import sys
 import time
 import unittest
@@ -36,4 +38,3 @@ class TerminalScreenTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

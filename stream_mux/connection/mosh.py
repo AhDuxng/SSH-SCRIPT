@@ -1,4 +1,4 @@
-"""Transport Mosh với đúng một terminal session."""
+# Transport Mosh với đúng một terminal session.
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ from .common import process_tree, socket_rows, ssh_base
 
 
 class MoshConnection(MultiplexConnection):
-    # Khởi tạo trạng thái một Mosh session.
     def __init__(self, cfg: dict, specs: list[StreamSpec], trial_tag: str):
         if len(specs) != 1:
             raise ValueError("Mosh supports exactly one terminal stream")
@@ -25,14 +24,12 @@ class MoshConnection(MultiplexConnection):
         self._write_lock = threading.Lock()
         self._closing = threading.Event()
 
-    # Gửi byte vào terminal Mosh.
     def _send(self, data: bytes):
         if self.child is None:
             raise RuntimeError("Mosh session is not running")
         with self._write_lock:
             self.child.send(data)
 
-    # Đọc byte thô từ terminal Mosh.
     def _read(self):
         import pexpect
 
@@ -57,7 +54,6 @@ class MoshConnection(MultiplexConnection):
             )
         self.streams[role].put_exit(child.exitstatus)
 
-    # Mở một terminal session Mosh.
     def open(self, timeout: float) -> dict[str, RawStream]:
         import pexpect
 
@@ -106,7 +102,6 @@ class MoshConnection(MultiplexConnection):
             raise RuntimeError(f"invalid Mosh connection audit: {self.audit}")
         return self.streams
 
-    # Đóng terminal session Mosh.
     def close(self) -> None:
         if self.child is None:
             return

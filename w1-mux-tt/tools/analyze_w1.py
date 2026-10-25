@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Kiểm tra tính đầy đủ và tổng hợp độ trễ W1.
+
 from __future__ import annotations
 
 import csv
@@ -9,12 +11,11 @@ from pathlib import Path
 REPO_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_DIR))
 
-from harness.results import read_rows, write_summary  # noqa: E402
-from harness.statistics import (  # noqa: E402
+from harness.results import read_rows, write_summary
+from harness.statistics import (
     fmt, latency_stats, percentile, rate_pct, summarize_latency,
 )
 
-# Tách kết quả trên toàn bộ kế hoạch và trên các lệnh thực sự đã thử gửi.
 def completion_stats(rows):
     completed = sum(row["status"] == "completed" for row in rows)
     attempted = sum(
@@ -32,7 +33,6 @@ def completion_stats(rows):
     }
 
 
-# Kiểm tra đủ mẫu và không trùng chỉ số trong từng stream.
 def validate_sample_counts(samples, trials):
     expected_by_trial = {
         row["trial_id"]: int(row["expected_commands"]) // int(row["stream_count"])
@@ -68,7 +68,6 @@ def validate_sample_counts(samples, trials):
         raise ValueError("invalid W1 sample counts:\n- " + "\n- ".join(errors))
 
 
-# Tổng hợp metric lệnh theo kịch bản hoặc từng stream.
 def summarize_commands(rows, per_stream=False):
     groups = defaultdict(list)
     for row in rows:
@@ -105,7 +104,6 @@ def summarize_commands(rows, per_stream=False):
     return output
 
 
-# Tổng hợp latency và completion của từng kịch bản.
 def summarize_scenarios(samples, streams, trials):
     sample_groups, stream_groups, trial_groups = defaultdict(list), defaultdict(list), defaultdict(list)
     for row in samples:
@@ -169,7 +167,6 @@ def summarize_scenarios(samples, streams, trials):
     return output
 
 
-# Tổng hợp riêng từng stream role, không gộp các stream trong cùng kịch bản.
 def summarize_streams(samples, streams, trials):
     sample_groups, stream_groups = defaultdict(list), defaultdict(list)
     trial_groups = defaultdict(list)
@@ -235,8 +232,6 @@ def summarize_streams(samples, streams, trials):
     return output
 
 
-
-# Tạo toàn bộ bảng thống kê W1.
 def main():
     result_dir = Path(sys.argv[1] if len(sys.argv) > 1 else "artifacts/results")
     samples = read_rows(result_dir / "samples.csv", {

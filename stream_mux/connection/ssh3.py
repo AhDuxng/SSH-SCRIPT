@@ -1,4 +1,4 @@
-"""Transport SSH3 dùng Go client đã patch để mở nhiều QUIC stream."""
+# Transport SSH3 dùng Go client đã patch để mở nhiều QUIC stream.
 
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ from .common import JSONPipeReader, PipeReader, cfg_bool, process_tree, socket_r
 
 
 class SSH3Connection(MultiplexConnection):
-    # Khởi tạo trạng thái bridge SSH3 của một trial.
     def __init__(self, cfg: dict, specs: list[StreamSpec], trial_tag: str):
         super().__init__("ssh3", specs)
         self.cfg = cfg
@@ -31,19 +30,16 @@ class SSH3Connection(MultiplexConnection):
         self._stderr_lock = threading.Lock()
         self._stderr_buffer = bytearray()
 
-    # Giữ phần cuối stderr để chẩn đoán lỗi khởi động.
     def _capture_stderr(self, data: bytes, wall_ns: int = 0, mono_ns: int = 0) -> None:
         with self._stderr_lock:
             self._stderr_buffer.extend(data)
             if len(self._stderr_buffer) > 131072:
                 del self._stderr_buffer[:-131072]
 
-    # Chuyển stderr đã giữ thành văn bản ngắn.
     def _stderr_text(self) -> str:
         with self._stderr_lock:
             return bytes(self._stderr_buffer).decode("utf-8", errors="replace").strip()
 
-    # Gửi một frame điều khiển tới Go bridge.
     def _send_bridge_frame(self, payload: dict):
         if self.process is None or self.process.stdin is None:
             raise RuntimeError("SSH3 mux bridge is not running")
@@ -52,7 +48,6 @@ class SSH3Connection(MultiplexConnection):
             self.process.stdin.write(raw)
             self.process.stdin.flush()
 
-    # Gửi dữ liệu vào đúng QUIC stream theo role.
     def _send(self, role: str, data: bytes):
         self._send_bridge_frame({
             "type": "data",
@@ -60,7 +55,6 @@ class SSH3Connection(MultiplexConnection):
             "data_b64": base64.b64encode(data).decode("ascii"),
         })
 
-    # Phân phối sự kiện bridge và dữ liệu stream.
     def _dispatch(self, frame: dict, observed_wall_ns: int = 0, observed_mono_ns: int = 0):
         if frame.get("type") == "data":
             role = str(frame.get("role", ""))
@@ -95,7 +89,6 @@ class SSH3Connection(MultiplexConnection):
         if frame.get("type") in {"stream_open", "connection_ready", "error"}:
             self.control_events.put(frame)
 
-    # Mở một connection SSH3 và các QUIC stream thật.
     def open(self, timeout: float) -> dict[str, RawStream]:
         binary = self.cfg.get("SSH3_MUX_BIN", "../stream_mux/bin/ssh3-mux-stdio")
         command = [binary]
@@ -127,8 +120,6 @@ class SSH3Connection(MultiplexConnection):
         command.append(f"{target}:{port}{path}")
 
         process_env = dict(os.environ)
-        # qlog chỉ bật cho lần chạy chẩn đoán: ghi tệp trong lúc đo sẽ tự
-        # làm chậm chính phép đo.
         qlog_dir = (self.cfg.get("SSH3_QLOG_DIR") or "").strip()
         if cfg_bool(self.cfg, "SSH3_QLOG", "0") and qlog_dir:
             target = Path(qlog_dir).expanduser()
@@ -210,7 +201,6 @@ class SSH3Connection(MultiplexConnection):
             )
         return self.streams
 
-    # Đóng các QUIC stream và tiến trình bridge.
     def close(self) -> None:
         if self.process is None:
             return

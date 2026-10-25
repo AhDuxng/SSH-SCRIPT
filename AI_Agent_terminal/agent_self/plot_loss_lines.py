@@ -1,27 +1,5 @@
 #!/usr/bin/env python3
-"""Hình đường theo mức suy hao (Low / Medium / High) cho kết quả agent_self, W1–W4.
-
-    python3 agent_self/plot_loss_lines.py results-new-pc
-
-Mỗi workload: MỘT hình tổng + BA hình theo stream, cùng kiểu (trục x = loss mỗi chiều,
-mỗi giao thức một đường, điểm = mean, râu = KTC 95 % bootstrap theo PHIÊN agent — các mẫu
-trong cùng một phiên không độc lập nên lấy mẫu lại cả phiên).
-
-  Tổng      mean thời gian một tool call (nối → làm → ngắt), gộp ba kịch bản; chỉ SSH/SSH3
-            vì Mosh chỉ có kịch bản một stream.
-  W1        S1 / S2 / S4: độ trễ lệnh đo trong connection (`w1_streams.latency_ms`).
-            S1 do agent chạy client gốc nên không có số trong connection → dùng t_tool.
-  W2        S1 / S2 / S4: thời điểm quan sát đủ 100 KiB (`content_complete_latency_ms`).
-  W3        I1 / I2 / I4: echo từng phím (gộp vim + nano).
-  W4        ba stream chạy ĐỒNG THỜI của W4-MIX: phím editor, lệnh nền ngắn, cat 1 MiB nền.
-
-Mean chỉ tính trên mẫu hoàn tất; điểm nào hoàn tất < 95 % được ghi tỷ lệ cạnh điểm, vì
-khi đó mean lạc quan (chỉ còn mẫu may mắn). Mỗi điểm vẽ kèm đường mảnh cho từng stream
-(stream_index) để thấy các stream trong cùng connection có lệch nhau không.
-
-Ra `<results>/analysis/loss_lines/`: `wN_<panel>.png|pdf`, `wN_all.png|pdf` (4 panel một hàng)
-và `loss_lines.csv`, `loss_lines_per_stream.csv` (đúng số đã vẽ).
-"""
+"""Hình đường theo mức loss (hình tổng tool call + 3 hình theo stream) cho kết quả agent_self W1–W4."""
 
 from __future__ import annotations
 
@@ -35,8 +13,8 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 
-from harness.plotting import PROTOCOL_STYLE, save_figure, use_paper_style  # noqa: E402
-import matplotlib.pyplot as plt  # noqa: E402
+from harness.plotting import PROTOCOL_STYLE, save_figure, use_paper_style
+import matplotlib.pyplot as plt
 
 PROFILES = ("low", "medium", "high")
 X_LABELS = ("Low\n0 %", "Medium\n1.5 %", "High\n3 %")
@@ -58,7 +36,6 @@ def read(base: Path, workload: str, name: str) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
-# Mean + KTC 95 % bootstrap theo phiên: lấy mẫu lại session_tag, gộp mọi mẫu của phiên.
 def session_ci(values: pd.Series, sessions: pd.Series):
     groups = [g.to_numpy(dtype=float) for _, g in values.groupby(sessions.values)]
     sums = np.array([g.sum() for g in groups])
@@ -71,7 +48,6 @@ def session_ci(values: pd.Series, sessions: pd.Series):
         float(np.percentile(means, 97.5))
 
 
-# Bảng một panel: mỗi (profile, protocol) một điểm; `ok` = mẫu hoàn tất.
 def summarize(frame: pd.DataFrame, value: str, panel: str, workload: str, metric: str):
     rows, streams = [], []
     for (profile, protocol), group in frame.groupby(["profile", "protocol"]):
@@ -94,7 +70,6 @@ def summarize(frame: pd.DataFrame, value: str, panel: str, workload: str, metric
 
 
 def panels_for(base: Path, workload: str):
-    """[(panel_key, title, metric, frame có cột value/ok/protocol/profile/session_tag)]"""
     calls = read(base, workload, "calls.csv")
     calls = calls[calls["rejected"] == 0].copy()
     calls["ok"] = calls["status"] == "completed"
@@ -147,7 +122,6 @@ def draw(ax, table: pd.DataFrame, per_stream: pd.DataFrame, title: str, ylabel: 
         if d["mean_ms"].isna().all():
             continue
         color = PROTOCOL_STYLE[protocol]["color"]
-        # Từng stream: đường mảnh, cùng màu, phía sau.
         s = per_stream[per_stream["protocol"] == protocol]
         if s["stream_index"].nunique() > 1:
             for _, one in s.groupby("stream_index"):
@@ -194,7 +168,6 @@ def main(argv) -> int:
             ax.legend(fontsize=6.5, loc="upper left")
             save_figure(fig, out, f"{workload}_{key}")
             draw(ax_all, table, per_stream, title, ylabel)
-        # Chú giải chung: gom mọi giao thức có mặt (Mosh chỉ ở panel một stream).
         handles = {}
         for ax_all in axes:
             for handle, label in zip(*ax_all.get_legend_handles_labels()):

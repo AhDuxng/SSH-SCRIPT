@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Xác minh bằng chứng một connection và đúng semantics stream của W3."""
+# Xác minh bằng chứng một connection và đúng semantics stream của W3.
 
 from __future__ import annotations
 
@@ -51,8 +51,6 @@ def main() -> int:
             if int(trial["opened_transport_streams"]) != count:
                 errors.append(f"{trial_id}: SSH3 stream count mismatch")
         elif protocol == "mosh":
-            # Mosh chỉ được đo ở kịch bản một editor, nên mọi trial phải là
-            # đúng một terminal session với một editor process trong đó.
             if int(trial["opened_transport_streams"]) != 1 or count != 1:
                 errors.append(
                     f"{trial_id}: Mosh phải có đúng một terminal và một editor"

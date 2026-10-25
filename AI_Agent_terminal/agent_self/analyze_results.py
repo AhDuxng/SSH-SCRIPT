@@ -1,17 +1,5 @@
 #!/usr/bin/env python3
-"""Bảng thống kê và hình cấp AGENT cho kết quả agent_self (W1–W4).
-
-    python3 agent_self/analyze_results.py results-new-pc [--baseline results-old-pc]
-
-`plot_streams.py` vẽ số liệu của primitive gốc theo từng stream; script này bổ sung phần
-còn thiếu: thời gian một phiên agent tách thành LLM / tool / phần còn lại, thời gian một
-tool call (nối → làm → ngắt) và từng pha của nó, độ tin cậy của agent, điều kiện mạng thực
-tế (netem/tbf), CPU hai đầu và GPU. `--baseline` so với một bộ kết quả khác cùng ma trận
-(vd. PC cũ chạy LLM trên CPU) để tách phần thay đổi do máy client khỏi phần do mạng.
-
-Ra ở `<results>/analysis/`: `tables/*.csv`, `figures/*.png|pdf`, `summary.md`.
-Trung vị kèm khoảng tin cậy 95 % bootstrap cho tỷ số SSH3/SSH và Mosh/SSH.
-"""
+"""Bảng thống kê và hình cấp agent (thời gian phiên, tool call, pha kết nối, độ tin cậy, mạng, CPU/GPU) cho kết quả agent_self W1–W4."""
 
 from __future__ import annotations
 
@@ -27,8 +15,8 @@ HERE = Path(__file__).resolve().parent
 REPO_DIR = HERE.parents[1]
 sys.path.insert(0, str(REPO_DIR))
 
-from harness.plotting import PROTOCOL_STYLE, save_figure, use_paper_style  # noqa: E402
-import matplotlib.pyplot as plt  # noqa: E402
+from harness.plotting import PROTOCOL_STYLE, save_figure, use_paper_style
+import matplotlib.pyplot as plt
 
 PROFILES = ("low", "medium", "high")
 WORKLOADS = ("w1", "w2", "w3", "w4")
@@ -54,7 +42,6 @@ def load(base: Path, name: str) -> pd.DataFrame:
 
 
 def cell(frame: pd.DataFrame) -> pd.DataFrame:
-    # W3/W4 có thêm chiều editor; gộp vào khoá kịch bản để mỗi ô là một tổ hợp thật của ma trận.
     frame = frame.copy()
     editor = frame["editor"].fillna("").astype(str) if "editor" in frame else ""
     frame["cell"] = frame["scenario"] + np.where(editor != "", "/" + editor, "")
@@ -75,7 +62,6 @@ def describe(frame: pd.DataFrame, keys: list, column: str, prefix: str) -> pd.Da
     return out.rename(columns={c: f"{prefix}_{c}" for c in ("n", "mean", "median", "p95", "p99")})
 
 
-# Tỷ số trung vị a/b với khoảng tin cậy 95 % bootstrap (lấy mẫu lại độc lập từng nhóm).
 def median_ratio(a, b, reps: int = 2000):
     a = np.asarray(a, dtype=float)
     b = np.asarray(b, dtype=float)
@@ -97,8 +83,6 @@ def sort_cells(frame: pd.DataFrame) -> pd.DataFrame:
     frame["_r"] = frame["protocol"].map({p: i for i, p in enumerate(PROTOCOLS)})
     return frame.sort_values(["_p", "wl", "_s", "_e", "_r"]).drop(columns=["_p", "_s", "_e", "_r"])
 
-
-# ---------------------------------------------------------------- kiểm chứng điều kiện
 
 def validation(base: Path) -> pd.DataFrame:
     rows = []
@@ -125,7 +109,6 @@ def validation(base: Path) -> pd.DataFrame:
 
 
 def cpu_busy(path: Path) -> tuple[float, float]:
-    # proc_stat_*.txt: các khối `### <epoch>` rồi dòng `cpu …` tổng. busy = tổng − idle − iowait.
     if not path.exists():
         return np.nan, np.nan
     totals = []
@@ -165,8 +148,6 @@ def resources(base: Path) -> pd.DataFrame:
             rows.append(row)
     return pd.DataFrame(rows)
 
-
-# ---------------------------------------------------------------- bảng chính
 
 def agent_tables(agents: pd.DataFrame):
     keys = ["profile", "wl", "cell", "protocol"]
@@ -212,7 +193,6 @@ def call_table(calls: pd.DataFrame) -> pd.DataFrame:
 def connection_table(conns: pd.DataFrame) -> pd.DataFrame:
     keys = ["profile", "wl", "cell", "protocol"]
     valid = conns[conns["connection_valid"] == 1].copy()
-    # W1-S2/S4 ghi startup/open/close riêng; W2–W4 chỉ ghi setup_ms (khởi chạy + mở).
     valid["setup_ms"] = valid["setup_ms"].fillna(valid["startup_ms"] + valid["open_ms"])
     out = None
     for phase in ("setup", "startup", "open", "work", "close"):
@@ -242,7 +222,6 @@ def ratio_table(frame: pd.DataFrame, column: str) -> pd.DataFrame:
 
 
 def workload_metrics(base: Path) -> pd.DataFrame:
-    # Gộp mọi stream của một ô: chỉ số gốc của W1–W4 (cùng định nghĩa với plot_streams.py).
     specs = [
         ("w1", "w1_streams.csv", "latency_ms", lambda f: f["status"] == "completed",
          lambda f: f["status"] == "completed"),
@@ -272,8 +251,6 @@ def workload_metrics(base: Path) -> pd.DataFrame:
     return sort_cells(pd.concat(frames, ignore_index=True))
 
 
-# ---------------------------------------------------------------- hình
-
 def style(protocol):
     return PROTOCOL_STYLE.get(protocol, {"color": "#777777", "hatch": ""})
 
@@ -285,7 +262,6 @@ def cells_of(frame, wl):
 
 
 def fig_time_breakdown(time: pd.DataFrame, out: Path):
-    # Thanh chồng TRUNG BÌNH (cộng được): LLM + tool + phần còn lại = t_complete.
     parts = [("api_ms_mean", "LLM (api_ms)", 1.0), ("tool_ms_mean", "Tool call (tool_ms)", 0.55),
              ("other_ms_mean", "Còn lại", 0.2)]
     for wl in WORKLOADS:
@@ -509,10 +485,7 @@ def fig_baseline(new_calls, old_calls, new_agents, old_agents, out: Path, name: 
     return both
 
 
-# ---------------------------------------------------------------- main
-
 def md(frame: pd.DataFrame, digits=1) -> str:
-    # Không dùng to_markdown để khỏi phụ thuộc gói tabulate.
     def fmt(value):
         return f"{value:.{digits}f}" if isinstance(value, float) else str(value)
     lines = ["| " + " | ".join(frame.columns) + " |", "|" + "---|" * len(frame.columns)]

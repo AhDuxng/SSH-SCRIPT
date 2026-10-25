@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-
 # Chạy lại workload qua tee và giữ log cạnh thư mục results.
+
 stream_mux_start_run_log() {
   local result_path="$1"
   local runner="$2"
@@ -19,7 +19,6 @@ stream_mux_start_run_log() {
   elif [[ "$result_name" == "results" ]]; then
     log_path="$result_parent/full_run.log"
   else
-    # Smoke test: /tmp/w1-smoke -> /tmp/w1-smoke.log.
     log_path="${result_path}.log"
   fi
 

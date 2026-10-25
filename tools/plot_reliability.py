@@ -1,29 +1,5 @@
 #!/usr/bin/env python3
-"""Hình độ đầy đủ và tỷ lệ hoàn thành cho W1–W5, dạng MA TRẬN NHIỆT.
-
-Vì sao không dùng cột như các bộ vẽ cũ: dữ liệu độ tin cậy là loại "gần như
-hoàn hảo, thỉnh thoảng hỏng". Khảo sát toàn bộ repo cho thấy **trung vị là
-100,00 % ở gần như mọi chỉ số**, còn thông tin nằm ở đuôi — W4 keystroke tụt
-tới 27 %, W2 stream tới 0 %, W5 completion 81,7 %. Vẽ cột từ 0 đến 100 thì
-chín cột 100 % trông y hệt nhau và một cột 98 % gần như không phân biệt được;
-đó chính là hình mà người đọc phàn nàn là không dùng được cho paper.
-
-Ma trận nhiệt hợp với dữ liệu này vì ba lẽ:
-
-  1. In SỐ trong từng ô, nên giữ được độ chính xác của một bảng.
-  2. Tô màu theo **mức thiếu hụt so với 100 %**, nên mắt chỉ bị kéo về đúng
-     chỗ lệch; ô hoàn hảo gần như trắng và không gây nhiễu.
-  3. Gộp được cả ba mức mạng vào một hình, thay vì ba hình rời mỗi hình là một
-     bức tường 100 %.
-
-Thang màu dùng PowerNorm gamma=0.35 chứ không tuyến tính: thiếu hụt 0,5 % đã
-phải thấy được, trong khi vẫn còn dư địa để 73 % không bị bão hoà mất.
-
-Dùng:
-    python3 tools/plot_reliability.py <workload> <runset-root> [--out DIR]
-        workload   : w1 | w2 | w3 | w4 | w5
-        runset-root: thư mục chứa low/medium/high, hoặc chứa thẳng results/
-"""
+"""Hình độ đầy đủ và tỷ lệ hoàn thành cho W1–W5, dạng MA TRẬN NHIỆT."""
 
 from __future__ import annotations
 
@@ -44,7 +20,6 @@ PROTOCOL_ORDER = ("ssh", "ssh3", "mosh")
 PROTOCOL_LABEL = {"ssh": "SSH", "ssh3": "SSH3", "mosh": "Mosh"}
 PROFILE_ORDER = ("low", "medium", "high")
 
-# Mỗi mục: (cột trong csv, tiêu đề hình, mã tệp, cao-là-tốt)
 METRICS = {
     "w1": [
         ("command_completion_rate_pct", "tỷ lệ hoàn thành lệnh", "completion_command", True),
@@ -67,12 +42,8 @@ METRICS = {
     ],
 }
 
-# Workload nào có thêm chiều `editor` thì cột là editor × kịch bản.
 EXTRA_DIM = {"w3": "editor", "w4": "editor", "w5": "role"}
 
-# W5 không có `scenario_summary.csv`; nó dùng tên tệp và tên cột riêng. Một lần
-# chạy chỉ có MỘT cấu hình mạng nên không chia panel theo profile; tên cấu hình
-# đó lấy từ `--label`, không ghi cứng, vì bàn đo LAN chạy qua set_network.sh.
 W5_METRICS = [
     ("turn_summary.csv", "completion_rate_pct", "tỷ lệ hoàn thành lượt",
      "completion_turn", True),
@@ -96,7 +67,6 @@ def number(raw):
 
 
 def find_runs(root: Path) -> list[tuple[str, Path]]:
-    """Trả về [(nhãn, thư-mục-results)]. Ưu tiên low/medium/high nếu có."""
     runs = []
     for name in PROFILE_ORDER:
         results = root / name / "results"
@@ -112,7 +82,6 @@ def find_runs(root: Path) -> list[tuple[str, Path]]:
 
 
 def build_matrix(rows, column, extra):
-    """-> (nhãn cột, {giao thức: {cột: giá trị}})"""
     cells, columns = {}, []
     for row in rows:
         protocol = row.get("protocol", "")
@@ -129,7 +98,6 @@ def build_matrix(rows, column, extra):
 
 
 def draw_w5(results, out_dir, suffix, panel_label="điều kiện mạng"):
-    """W5 vẽ riêng: khoá theo (giao thức, kịch bản, vai trò) hoặc lớp output."""
     written_any = []
     for filename, column, nice, stem, higher_better in W5_METRICS:
         rows = load(results / filename)
@@ -137,8 +105,6 @@ def draw_w5(results, out_dir, suffix, panel_label="điều kiện mạng"):
             continue
         by_class = "output_class" in rows[0]
         cells, columns = {}, []
-        # Tỷ lệ lượt gộp mọi vai trò (stream) của kịch bản, có trọng số theo số
-        # lượt: tổng hoàn thành / tổng lượt, không lấy trung bình các tỷ lệ.
         totals = {}
         for row in rows:
             protocol = row.get("protocol", "")
@@ -148,7 +114,7 @@ def draw_w5(results, out_dir, suffix, panel_label="điều kiện mạng"):
                 key = row.get("output_class", "")
             else:
                 if row.get("role", "") == "ALL":
-                    continue        # tự gộp bên dưới để không đếm hai lần
+                    continue
                 key = row.get("scenario", "").replace("W5-", "")
             if not key:
                 continue
@@ -203,11 +169,6 @@ def render(panels, column, nice, higher_better, title_bits, out_dir, stem):
         gridspec_kw={"width_ratios": widths},
     )
 
-    # Màu theo mức THIẾU HỤT so với 100 %, không theo giá trị tuyệt đối.
-    #
-    # Thang tự dựng chứ không dùng thẳng `Reds`: `Reds` bắt đầu ở #fff5f0, nên
-    # ô hoàn hảo vẫn bị ám hồng và người đọc tưởng có lỗi nhẹ. Ở đây 0 là
-    # TRẮNG TINH, để "không thiếu gì" trông đúng là không có gì.
     norm = PowerNorm(gamma=0.35, vmin=0.0, vmax=100.0)
     cmap = LinearSegmentedColormap.from_list(
         "shortfall",
@@ -237,7 +198,6 @@ def render(panels, column, nice, higher_better, title_bits, out_dir, stem):
                               fontsize=7, color="#9aa0a6", zorder=2)
                     continue
                 shortfall = grid[r][c]
-                # Chữ trắng trên ô đậm để vẫn đọc được.
                 ink = "white" if norm(shortfall) > 0.55 else "#202124"
                 axis.text(c, r, f"{value:.4g}" if value < 100 else "100",
                           ha="center", va="center", fontsize=7.5, color=ink)
@@ -246,9 +206,6 @@ def render(panels, column, nice, higher_better, title_bits, out_dir, stem):
         axis.set_yticks(range(len(protocols)),
                         [PROTOCOL_LABEL[p] for p in protocols], fontsize=8)
         axis.set_title(label, fontsize=9)
-        # Kẻ ô bằng XÁM NHẠT chứ không phải trắng. Khi mọi ô đều hoàn hảo thì
-        # nền ô là trắng tinh; kẻ trắng sẽ làm cả ma trận tan vào nền giấy và
-        # người đọc không còn thấy đây là một bảng.
         axis.set_xticks([x - 0.5 for x in range(1, len(columns))], minor=True)
         axis.set_yticks([y - 0.5 for y in range(1, len(protocols))], minor=True)
         axis.grid(which="minor", color="#d0d3d6", linewidth=0.8)
@@ -259,14 +216,10 @@ def render(panels, column, nice, higher_better, title_bits, out_dir, stem):
             spine.set_color("#b8bcc0")
             spine.set_linewidth(0.8)
         if axis is not axes[0][0]:
-            # Bỏ hẳn tick chứ không chỉ bỏ nhãn: vạch tick trơ lại trông như
-            # một dấu gạch lạc lõng bên trái panel.
             axis.set_yticks([])
 
     bar = figure.colorbar(image, ax=axes[0], fraction=0.018, pad=0.012,
                           shrink=0.85)
-    # Nhãn phải nói rõ thang màu đo CÁI KHÁC với số in trong ô, nếu không
-    # người đọc tưởng số trong ô là phần thiếu. Đã bị hỏi đúng chuyện này.
     bar.set_label("MÀU: phần thiếu = 100 − giá trị\n(điểm phần trăm)", fontsize=6.5)
     bar.ax.tick_params(labelsize=6)
 
@@ -293,8 +246,6 @@ def main(argv):
     root = Path(args.runset)
     out_dir = Path(args.out) if args.out else root / "figures_reliability"
     if args.workload == "w5":
-        # W5 chỉ có một panel, nên nhãn điều kiện mạng đặt ở tiêu đề panel.
-        # Nếu nhét cả vào suffix của tiêu đề chính thì nó hiện hai lần.
         label = args.label.strip()
         written = draw_w5(root, out_dir, "", label or "điều kiện mạng")
         for path in written:
@@ -318,8 +269,6 @@ def main(argv):
         if written:
             made += 1
             print(f"  {written[0]}")
-    # Hình tách theo từng stream đã bỏ: tỷ lệ vẽ gộp trên mọi stream của kịch
-    # bản. Xoá bản cũ để thư mục không còn hình lỗi thời.
     for stale in out_dir.glob("rel_stream_*"):
         stale.unlink()
     if not made:

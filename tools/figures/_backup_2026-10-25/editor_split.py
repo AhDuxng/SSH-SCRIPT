@@ -1,19 +1,5 @@
-"""Thống kê W3/W4 tách theo trình soạn thảo (Vim, Nano) cho phần Results.
+# Thống kê W3/W4 tách theo trình soạn thảo (Vim, Nano) cho phần Results.
 
-Ghi ba CSV vào figures/editor/:
-  editor_stats.csv   mean, CI 95 % (bootstrap theo trial/phiên CỦA RIÊNG editor đó),
-                     σ, median, P95, % hoàn thành / stall / timeout của phím gõ
-  editor_delta.csv   ΔM = (SSH3 − SSH)/SSH × 100 cho từng editor, CI bootstrap theo block
-                     (giữ cặp SSH/SSH3 của cùng block)
-  editor_gap.csv     chênh lệch Nano so với Vim = (Nano − Vim)/Vim × 100 cho từng giao thức,
-                     CI bootstrap theo block (giữ cặp Vim/Nano của cùng block)
-
-Quy tắc chọn mẫu giống testbeds.units(): phím có độ trễ (kể cả stall), phím timeout không có
-độ trễ. Agent (W5): cụm = session_tag, không có block nên editor_delta/editor_gap chỉ tính
-cho W3/W4 script-driven.
-
-    cd tools/figures && python3 editor_split.py
-"""
 from __future__ import annotations
 
 import numpy as np
@@ -36,7 +22,6 @@ def _boot_mean(groups, rng):
 
 
 def _boot_ratio(a: pd.DataFrame, b: pd.DataFrame, rng):
-    """100 × (mean(a) − mean(b)) / mean(b), lấy lại nguyên block cho cả a và b."""
     blocks = sorted(set(a["block_id"]) | set(b["block_id"]))
     by_a = {k: g["value"].to_numpy() for k, g in a.groupby("block_id")}
     by_b = {k: g["value"].to_numpy() for k, g in b.groupby("block_id")}

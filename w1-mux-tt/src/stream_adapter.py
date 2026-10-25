@@ -1,4 +1,4 @@
-"""Gửi lệnh W1 trực tiếp qua các stream byte dùng chung."""
+# Gửi lệnh W1 trực tiếp qua các stream byte dùng chung.
 
 from __future__ import annotations
 
@@ -16,7 +16,6 @@ from framing import MarkerDecoder, MarkerEvent, build_direct_line
 
 @dataclass
 class PendingCommand:
-    """Giữ trạng thái một lệnh đang chờ dấu hoàn thành."""
 
     token: str
     event: threading.Event = field(default_factory=threading.Event)
@@ -30,9 +29,7 @@ class PendingCommand:
 
 
 class DirectCoordinator:
-    """Điều phối dấu mốc trên một stream vật lý."""
 
-    # Khởi tạo bộ điều phối cho một stream vật lý.
     def __init__(self, raw_stream: RawStream, protocol: str, background: bool):
         self.raw_stream = raw_stream
         self.protocol = protocol
@@ -42,11 +39,9 @@ class DirectCoordinator:
         self.active: dict[str, PendingCommand] = {}
         self.lock = threading.Lock()
 
-    # Tạo mã dấu mốc ổn định từ mã yêu cầu.
     def _token(self, request_id: str) -> str:
         return hashlib.sha256(request_id.encode("utf-8")).hexdigest()[:24]
 
-    # Đăng ký một yêu cầu trước khi gửi xuống stream.
     def _register(self, request_id: str) -> PendingCommand:
         token = self._token(request_id)
         command = PendingCommand(token)
@@ -56,13 +51,11 @@ class DirectCoordinator:
             self.pending[token] = command
         return command
 
-    # Gỡ yêu cầu khỏi mọi bảng trạng thái.
     def _discard(self, command: PendingCommand) -> None:
         with self.lock:
             self.pending.pop(command.token, None)
             self.active.pop(command.token, None)
 
-    # Phân phối một sự kiện dấu mốc tới yêu cầu tương ứng.
     def feed(self, event: MarkerEvent) -> None:
         now_wall_ns = time.time_ns()
         now_mono_ns = time.perf_counter_ns()
@@ -90,12 +83,10 @@ class DirectCoordinator:
                 for command in active:
                     command.output.extend(event.data)
 
-    # Giải mã một khối dữ liệu vừa nhận.
     def feed_bytes(self, data: bytes) -> None:
         for event in self.decoder.feed(data):
             self.feed(event)
 
-    # Báo lỗi cho mọi lệnh đang chờ.
     def fail_all(self, message: str) -> None:
         with self.lock:
             commands = list(self.pending.values())
@@ -105,7 +96,6 @@ class DirectCoordinator:
             command.error = message
             command.event.set()
 
-    # Gửi lệnh thật và chờ đúng dấu hoàn thành.
     def execute(self, request_id: str, command_text: str, timeout: float) -> dict:
         command = self._register(request_id)
         line = build_direct_line(command_text, command.token, self.background)
@@ -139,15 +129,12 @@ class DirectCoordinator:
             "output_ambiguous": command.ambiguous,
         }
 
-    # Kiểm tra Bash từ xa đã nhận được lệnh trực tiếp.
     def probe(self, request_id: str, timeout: float) -> None:
         self.execute(request_id, ":", timeout)
 
 
 class DirectCommandStream:
-    """Cung cấp giao diện chạy lệnh cho một vai trò W1."""
 
-    # Gắn vai trò logic vào bộ điều phối vật lý.
     def __init__(self, role: str, coordinator: DirectCoordinator):
         self.role = role
         self.coordinator = coordinator
@@ -156,16 +143,13 @@ class DirectCommandStream:
         self.conversation_id = self.raw_stream.conversation_id
         self.request_lock = threading.Lock()
 
-    # Gửi tuần tự một lệnh thật trên vai trò này.
     def execute(self, request_id: str, command: str, timeout: float) -> dict:
         with self.request_lock:
             return self.coordinator.execute(request_id, command, timeout)
 
 
 class DirectW1Connection:
-    """Ghép Bash trực tiếp với transport dùng chung."""
 
-    # Khởi tạo connection và các vai trò của trial.
     def __init__(self, cfg: dict, protocol: str, roles: list[str], trial_tag: str):
         self.cfg = cfg
         self.protocol = protocol
@@ -178,7 +162,6 @@ class DirectW1Connection:
         self.closing = False
         self.audit = ConnectionAudit(protocol, False, 0, 0, 0, {}, [], {}, "chưa mở")
 
-    # Tạo Bash thường trực cho từng mô hình transport.
     def _stream_specs(self) -> list[StreamSpec]:
         shell = self.cfg.get(
             "DIRECT_SHELL_COMMAND", "/bin/bash --noprofile --norc"
@@ -193,7 +176,6 @@ class DirectW1Connection:
             )]
         return [StreamSpec(role, f"exec {shell}") for role in self.roles]
 
-    # Đọc liên tục dữ liệu của một stream vật lý.
     def _pump(self, coordinator: DirectCoordinator) -> None:
         raw_stream = coordinator.raw_stream
         while True:
@@ -214,7 +196,6 @@ class DirectW1Connection:
                     coordinator.fail_all(message)
                 return
 
-    # Mở transport, Bash thường trực và kiểm tra sẵn sàng.
     def open(self, timeout: float) -> dict[str, DirectCommandStream]:
         self.transport = open_multiplex_connection(
             self.cfg, self.protocol, self._stream_specs(), self.trial_tag
@@ -245,7 +226,6 @@ class DirectW1Connection:
             pump.start()
             self.pumps.append(pump)
 
-        # Kiểm tra song song để setup không cộng tuần tự một RTT cho mỗi stream.
         with ThreadPoolExecutor(max_workers=len(self.coordinators)) as pool:
             futures = [
                 pool.submit(
@@ -259,7 +239,6 @@ class DirectW1Connection:
                 future.result()
         return self.streams
 
-    # Đóng Bash và transport dùng chung.
     def close(self) -> None:
         self.closing = True
         sent: set[int] = set()
@@ -276,7 +255,6 @@ class DirectW1Connection:
             self.transport.close()
 
 
-# Tạo connection W1 gửi lệnh trực tiếp.
 def open_direct_w1_connection(
     cfg: dict, protocol: str, roles: list[str], trial_tag: str
 ) -> DirectW1Connection:

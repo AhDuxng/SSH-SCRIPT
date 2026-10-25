@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate W4 result cardinality and create scenario/background summaries."""
+# Kiểm tra số lượng kết quả W4 và tạo bảng tổng hợp kịch bản và tải nền.
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ from pathlib import Path
 REPO_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_DIR))
 
-from harness.results import read_rows, write_summary  # noqa: E402
-from harness.statistics import (  # noqa: E402
+from harness.results import read_rows, write_summary
+from harness.statistics import (
     fmt, latency_stats, percentile, rate_pct, summarize_latency,
 )
 
@@ -36,11 +36,6 @@ COMPARE_FIELDS = (
     "ssh3_over_ssh_latency_ratio", "ssh_completion_rate_pct",
     "ssh3_completion_rate_pct", "verdict",
 )
-
-
-
-
-
 
 
 def validate(order, keys, streams, trials):

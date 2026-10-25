@@ -1,4 +1,4 @@
-"""Agent tự nối (W1–W4): prompt bám đúng nguồn gốc, tool chặn lệnh lạ, agent chạy trọn vòng."""
+# Agent tự nối (W1–W4): prompt bám đúng nguồn gốc, tool chặn lệnh lạ, agent chạy trọn vòng.
 
 from __future__ import annotations
 
@@ -13,10 +13,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
-from AI_Agent_terminal import sources  # noqa: E402
-from AI_Agent_terminal.agent_self import prompts  # noqa: E402
-from AI_Agent_terminal.agent_self.clock import mono_ns  # noqa: E402
-from AI_Agent_terminal.agent_self.shell_tool import ShellTool  # noqa: E402
+from AI_Agent_terminal import sources
+from AI_Agent_terminal.agent_self import prompts
+from AI_Agent_terminal.agent_self.clock import mono_ns
+from AI_Agent_terminal.agent_self.shell_tool import ShellTool
 
 CFG = {"SERVER_USER": "trungnt", "SERVER_HOST": "192.168.2.100", "SSH3_PRIVKEY": "~/.ssh/id_ed25519",
        "SSH3_PORT": "443", "SSH3_PATH": "/ssh3-term", "SSH3_INSECURE": "1"}
@@ -39,7 +39,6 @@ class PromptTests(unittest.TestCase):
             self.assertEqual(plan.total, 100)
         for scenario, n in (("W1-S2", 2), ("W1-S4", 4)):
             plan = prompts.build_plan(CFG, "W1", scenario, "ssh3")
-            # S2/S4: mỗi lệnh là một lần nối mới với N stream, chạy lệnh trên cả N, ngắt.
             self.assertEqual([s.command for s in plan.steps],
                              [f"mux w1 ssh3 --streams {n} '{c}'" for c in source])
 
@@ -59,7 +58,6 @@ class PromptTests(unittest.TestCase):
         self.assertEqual(plan.steps[2].command, "mux w3 ssh3 --streams 4 --editor vim --line 3")
         plan = prompts.build_plan(CFG, "W4", "W4-MIX", "ssh", "nano")
         self.assertEqual(plan.steps[0].command, "mux w4 ssh --scenario MIX --editor nano --line 1")
-        # Probe W4 trùng probe W3 từng byte (điều kiện của W4 gốc).
         w4 = sources.load("w4")
         self.assertEqual(w4.probe.ProbeSource(w4.dir / "payloads" / "probe_text.c").text, text)
 
@@ -86,7 +84,6 @@ class PromptTests(unittest.TestCase):
         self.assertFalse(prompts.answer_pattern(plan).match("W|W3|I2|SSH3|nano|done=6"))
 
     def test_prompt_is_identical_across_sessions(self):
-        # Mã phiên không được lọt vào prompt (nó đã làm đổi hành vi model ở final low).
         plan = prompts.build_plan(CFG, "W1", "W1-S2", "ssh3")
         a = prompts.build_task_prompt(plan, "o0002_ssh3_w1-s2_r01_self")
         b = prompts.build_task_prompt(plan, "o0017_ssh3_w1-s2_r03_self")
@@ -137,7 +134,6 @@ class ShellToolTests(unittest.TestCase):
         self.assertIn('"cmd"', self.tool.calls[-1]["raw_arguments"])
 
     def test_next_is_never_empty_before_all_done(self):
-        # Gọi bước 2 trước (lệch thứ tự) để con trỏ chạy quá cuối chuỗi sớm.
         self.tool.call("run_shell", {"command": self.steps[1].command})
         for _ in range(30):
             if self.tool.all_done():
@@ -153,10 +149,9 @@ class ShellToolTests(unittest.TestCase):
         tool = ShellTool(plan)
         tool.call("run_shell", {"command": "echo $W_CALL_NO"})
         tool.call("run_shell", {"command": "echo $W_CALL_NO"})
-        self.assertEqual([c["bytes"] for c in tool.calls], [2, 2])   # "1\n", "2\n"
+        self.assertEqual([c["bytes"] for c in tool.calls], [2, 2])
 
 
-# Ollama giả: mỗi request trả trọn một lô tool call, rồi câu trả lời.
 class FakeOllama(BaseHTTPRequestHandler):
     batches: list = []
     degenerate = False
@@ -228,7 +223,7 @@ class AgentProcessTests(unittest.TestCase):
         process.wait(10)
         received = next(e for e in events if e["ev"] == "received")
         result = next(e for e in events if e["ev"] == "result")
-        self.assertGreater(received["mono_ns"], sent)          # cùng đồng hồ monotonic
+        self.assertGreater(received["mono_ns"], sent)
         self.assertGreater(result["mono_ns"], received["mono_ns"])
         self.assertEqual((result["status"], result["done"], result["sequence_exact"],
                           result["rejected"]), ("completed", 10, 1, 0))
@@ -251,7 +246,7 @@ class AgentProcessTests(unittest.TestCase):
         result = next(e for e in events if e["ev"] == "result")
         self.assertEqual((result["status"], result["restarts"], result["nudges"]), ("completed", 1, 0))
         second = FakeOllama.seen[1]["messages"]
-        self.assertEqual(len(second), 2)          # gửi lại đúng [system, task]
+        self.assertEqual(len(second), 2)
 
     def test_stall_after_progress_resets_the_context(self):
         cycle = [s.command for s in self.plan.steps]
@@ -260,7 +255,7 @@ class AgentProcessTests(unittest.TestCase):
         result = next(e for e in events if e["ev"] == "result")
         self.assertEqual((result["status"], result["done"], result["context_resets"]),
                          ("completed", 10, 1))
-        self.assertEqual(len(FakeOllama.seen[4]["messages"]), 2)   # ngữ cảnh mới [system, task]
+        self.assertEqual(len(FakeOllama.seen[4]["messages"]), 2)
 
     def test_degenerate_model_stops_as_stuck(self):
         FakeOllama.degenerate = True

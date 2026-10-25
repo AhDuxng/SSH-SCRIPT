@@ -1,3 +1,5 @@
+# Kiểm thử transport Mosh của W3 khi tiến trình con đóng.
+
 import errno
 import sys
 import unittest

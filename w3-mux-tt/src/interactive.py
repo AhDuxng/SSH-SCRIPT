@@ -1,4 +1,4 @@
-"""Adapter terminal tương tác đặt trên RawStream dùng chung của SSH/SSH3/Mosh."""
+# Adapter terminal tương tác đặt trên RawStream dùng chung của SSH/SSH3/Mosh.
 
 from __future__ import annotations
 
@@ -10,9 +10,7 @@ from terminal_screen import ScreenSnapshot, TerminalScreen
 
 
 class InteractiveEndpoint:
-    """Đọc RawStream liên tục, cập nhật màn hình ảo và hỗ trợ chờ render."""
 
-    # Khởi tạo terminal ảo, không ghi bản sao raw output ra file riêng.
     def __init__(self, raw_stream, rows: int, columns: int):
         self.raw_stream = raw_stream
         self.screen = TerminalScreen(rows, columns)

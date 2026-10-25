@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Điều phối toàn bộ ma trận thí nghiệm W1.
+
 from __future__ import annotations
 
 import json
@@ -22,7 +24,6 @@ from stream_adapter import open_direct_w1_connection
 from trial import run_trial
 
 
-# Đọc cấu hình, chạy toàn bộ trial và ghi kết quả.
 def main() -> int:
     config_path = sys.argv[1] if len(sys.argv) > 1 else "config.env"
     settings = load_settings(config_path)
@@ -110,8 +111,6 @@ def main() -> int:
             "not transport streams"
         ),
     }
-    # Bằng chứng về binary thực sự phục vụ lần chạy này: bộ kết quả tự
-    # chứng minh nó được đo bằng thuật toán nào, không phải suy luận sau.
     metadata["transport_provenance"] = provenance.collect(
         cfg, plan.protocols, PROJECT_DIR
     )

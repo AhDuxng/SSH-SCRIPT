@@ -1,20 +1,6 @@
 #!/usr/bin/env bash
-# Chạy bổ sung theo QUY CHUẨN THỐNG NHẤT (v2, 18/10/2026). Chạy TRÊN Pi client của đường đo:
-#   bash run_supp_v2_next.sh <path_label> W4|Q|E2|E3|E4|E4LM|cloud_all|clear
-#   E4LM = W1/W3 ở profile low và medium (cùng cách đo với E4 high), để W1/W3 đủ ba profile.
-#   Bản nối tiếp của run_supp_v2.sh: thêm W4 cho mọi đường và đường cloud (path3_cloud).
-#   path_label: path1_main   (Pi 100.76.167.75 -> Pi server 192.168.1.202)
-#               path2_second (Pi 100.72.249.11 -> pc1 192.168.2.101)
-#               path3_cloud  (Pi 100.76.167.75 -> AWS 47.129.174.173, Internet thật, KHÔNG netem)
-#
-# Quy chuẩn cho MỌI ô: 5 trial; W2 = 20 lần truyền mỗi channel; W1 = 100 lệnh, W3 = 100 phím
-# mỗi channel (mặc định gốc); đủ 1/2/4 channel (W2-S1/S2/S4, W1-S1/S2/S4, W3-I1/I2/I4).
-#
-# - Không sửa mã W1–W4, stream_mux hay set_network.sh: chỉ gọi run_wN.sh gốc với
-#   configs/<path_label>/wN.env và đè khoá bằng biến môi trường.
-# - Ô đã tồn tại thì bỏ qua; chạy lại cùng lệnh là tiếp tục phần còn thiếu, không ghi đè.
-# - Nếu sudo trên server cần mật khẩu, truyền qua biến môi trường SRV_SUDO_PW (đọc từ stdin lúc
-#   phóng); mật khẩu chỉ đi qua stdin của ssh tới `sudo -S`, không ghi ra file hay dòng lệnh.
+# Chạy tiếp các đơn vị của chiến dịch bổ sung v2 trên Pi client của đường đo.
+
 set -euo pipefail
 export PATH="$PATH:/usr/sbin:/sbin"
 
@@ -23,12 +9,12 @@ REPO="$(cd "$SUPP/.." && pwd)"
 PL="${1:?path_label}"; shift
 CFG="$SUPP/configs/$PL"
 [[ -d "$CFG" ]] || { echo "Không có $CFG" >&2; exit 2; }
-RES="${SUPP_RESULTS_ROOT:-$SUPP/results}/$PL"   # smoke-test: SUPP_RESULTS_ROOT=.../results_smoke
+RES="${SUPP_RESULTS_ROOT:-$SUPP/results}/$PL"
 LIB="$SUPP/lib"
 MANIFEST="${SUPP_RESULTS_ROOT:-$SUPP/results}/manifest.csv"
-QLOG_BIN="$HOME/ssh3-qlogdiag/ssh3-mux-stdio"   # client chẩn đoán: đóng QUIC trước khi thoát
+QLOG_BIN="$HOME/ssh3-qlogdiag/ssh3-mux-stdio"
 PROBE_PORT=4433
-[[ "$PL" == path3_cloud ]] && PROBE_PORT=4434   # AWS: 4433 là service SSH3 chính
+[[ "$PL" == path3_cloud ]] && PROBE_PORT=4434
 REMOTE_QDIR=/tmp/ssh3-qlogprobe
 RLIB=/tmp/supp_v2_${PL}_lib
 TRIALS="${SUPP_TRIALS:-5}"
@@ -42,7 +28,6 @@ route_field() { ip -o route get "$1" | awk -v f="$2" '{for(i=1;i<=NF;i++) if($i=
 IF_C="$(route_field "$SRV_HOST" dev)"
 SRC_C="$(route_field "$SRV_HOST" src)"
 remote() { ssh "${SSH_OPTS[@]}" "$SRV" "export PATH=\$PATH:/usr/sbin:/sbin; $*" </dev/null; }
-# Lệnh cần root trên server, chạy cả lệnh dưới root (các sudo bên trong khi đó không hỏi nữa).
 rsudo() {
   local cmd="export PATH=\$PATH:/usr/sbin:/sbin; $*"
   if [[ -n "${SRV_SUDO_PW:-}" ]]; then
@@ -51,7 +36,7 @@ rsudo() {
     ssh "${SSH_OPTS[@]}" "$SRV" "sudo -n bash -c $(printf %q "$cmd")" </dev/null
   fi
 }
-SEEN_C="$(remote 'echo ${SSH_CLIENT%% *}')"   # IP client mà server thấy (khác SRC_C khi có NAT)
+SEEN_C="$(remote 'echo ${SSH_CLIENT%% *}')"
 IF_S="$(remote "ip -o route get $SEEN_C" | awk '{for(i=1;i<=NF;i++) if($i=="dev") print $(i+1)}' | head -1)"
 SRV_HAS_TCPDUMP="$(remote 'command -v tcpdump >/dev/null && echo 1 || echo 0')"
 
@@ -63,8 +48,7 @@ push_lib() {
     "$REPO/set_network.sh" "$SRV:$RLIB/"
 }
 
-net_apply() {   # low|medium|high|lossonly|clear|none, ở cả hai đầu
-  # Đường cloud: KHÔNG bao giờ đụng qdisc (wlan0 của Pi, ens5 của AWS).
+net_apply() {
   [[ "$PL" == path3_cloud || "$1" == none ]] && return 0
   case "$1" in
     lossonly) bash "$LIB/netem_lossonly.sh" "$IF_C" apply >/dev/null
@@ -81,15 +65,12 @@ echo "## tc -s qdisc show dev IFACE"; tc -s qdisc show dev IFACE;
 echo "## ip tcp_metrics show"; ip tcp_metrics show 2>/dev/null || true;
 echo "## cpu /proc/stat"; grep "^cpu" /proc/stat;
 echo "## processes (pid ppid comm cputime_s etime_s)"; ps -eo pid=,ppid=,comm=,times=,etimes= | grep -E " (sshd|ssh3-server|ssh3-mux-stdio|ssh|mosh-server|mosh-client|python3?|vim|nano)\b" || true'
-snapshot() {    # $1 = thư mục ô, $2 = before|after
+snapshot() {
   mkdir -p "$1/snapshots"
   bash -c "${SNAP_CMD//IFACE/$IF_C}" >"$1/snapshots/$2_client.txt" 2>&1 || true
   remote "${SNAP_CMD//IFACE/$IF_S}" >"$1/snapshots/$2_server.txt" 2>&1 || true
 }
 
-# Đặt các biến C_* rồi gọi run_cell:
-#   C_REL  đường dẫn ô trong results/<path>/   C_WL  w1|w2|w3   C_NET low|medium|high|lossonly
-#   C_ENV  mảng KEY=VALUE cho run_wN.sh        C_QLOG/C_CPU/C_TCPINFO/C_PCAP = 1 để bật
 run_cell() {
   local dir="$RES/$C_REL" rc=0 start end
   if [[ -e "$dir" ]]; then log "BỎ QUA $C_REL (đã có)"; C_QLOG=0 C_CPU=0 C_TCPINFO=0 C_PCAP=0; return 0; fi
@@ -100,7 +81,6 @@ run_cell() {
   snapshot "$dir" before
   local env=("${C_ENV[@]}" "RESULT_DIR=$dir/results")
   if [[ "${C_QLOG:-0}" == 1 ]]; then
-    # Chuyển hướng ngay trên server: subshell chạy nền của qlogprobe_ctl.sh giữ stdout.
     rsudo "bash $RLIB/qlogprobe_ctl.sh start $PROBE_PORT $REMOTE_QDIR >/tmp/supp_v2_${PL}_probe.log 2>&1; rc=\$?; cat /tmp/supp_v2_${PL}_probe.log; exit \$rc" >"$dir/qlogprobe_start.log" 2>&1
     env+=(SSH3_QLOG=1 "SSH3_QLOG_DIR=$dir/qlog/client" "SSH3_PORT=$PROBE_PORT" SSH3_PATH=/qlogprobe
           "SSH3_MUX_BIN=$QLOG_BIN" AUTO_BUILD_SSH3_MUX=0)
@@ -194,7 +174,6 @@ EOF
 
 W2_SCEN=(W2-S1 W2-S2 W2-S4)
 
-# Q. qlog SSH3 cho W2 ở cả ba profile (số mất gói khai báo, mất gói giả, PTO, cwnd).
 q_qlog() {
   local p sc
   for p in "${PROFILES[@]}"; do
@@ -206,8 +185,6 @@ q_qlog() {
   done
 }
 
-# E1. Có jitter (medium gốc) so với không jitter (tc trực tiếp, cùng tbf/delay, loss 1.5%).
-# Độ trễ: SSH và SSH3 xen kẽ trong một lịch, binary chính, không qlog. qlog nhánh medium = Q/medium.
 e1() {
   local arm net sc
   for arm in medium_jitter4ms_loss1.5_control:medium nojitter_loss1.5:lossonly; do
@@ -225,7 +202,6 @@ e1() {
   done
 }
 
-# E2. tcp_info của SSH (ss -tin ở server cho cổng 22), ba profile.
 e2() {
   local p sc
   for p in "${PROFILES[@]}"; do
@@ -237,7 +213,6 @@ e2() {
   done
 }
 
-# E3. CPU từng nhân (/proc/stat mỗi 1 s ở hai đầu), profile low, SSH rồi SSH3.
 e3() {
   local sc proto
   for sc in "${W2_SCEN[@]}"; do
@@ -249,9 +224,7 @@ e3() {
   done
 }
 
-# E4. Phục hồi bằng timer theo kết nối, profile high. SSH: ss -tin + pcap; SSH3: qlog.
-# pcap SSH của W3 + mốc đồng hồ trong snapshots/ là dữ liệu cho E5 (echo Vim/Nano theo phím).
-e4() {   # $1 = profile (mặc định high; đường cloud luôn là none)
+e4() {
   local sc wl prof="${1:-high}"
   for sc in W1-S1 W1-S2 W1-S4 W3-I1 W3-I2 W3-I4; do
     wl="$(tr '[:upper:]' '[:lower:]' <<<"${sc%%-*}")"
@@ -270,10 +243,6 @@ e4() {   # $1 = profile (mặc định high; đường cloud luôn là none)
 PROFILES=(low medium high)
 [[ "$PL" == path3_cloud ]] && PROFILES=(none)
 
-# W4. Tương tác dưới tải nền (CMD/OUTPUT/MIX × Vim/Nano), 5 trial mỗi tổ hợp.
-#   ssh      : CPU từng nhân hai đầu + ss -tin ở server
-#   ssh3     : CPU từng nhân hai đầu (binary chính, không qlog)
-#   ssh3_qlog: qlog hai đầu (riêng, vì qlog làm chậm)
 w4() {
   local p
   for p in "${PROFILES[@]}"; do
@@ -289,7 +258,6 @@ w4() {
   done
 }
 
-# Smoke-test: mỗi loại ô một lần, 1 trial, cỡ nhỏ. Dùng với SUPP_RESULTS_ROOT riêng.
 smoke() {
   local p="${PROFILES[0]}"
   C_REL="smoke/E4_W1-S1/ssh" C_WL=w1 C_NET="$p" C_TCPINFO=1 C_PCAP=1

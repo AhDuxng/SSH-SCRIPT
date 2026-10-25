@@ -1,4 +1,4 @@
-"""Ma trận của W3 sau khi áp khả năng thật của từng giao thức."""
+# Ma trận của W3 sau khi áp khả năng thật của từng giao thức.
 
 import sys
 import unittest
@@ -44,7 +44,6 @@ class ScheduleTests(unittest.TestCase):
             (row["protocol"], row["editor"], row["scenario"]) for row in schedule
         )
         self.assertEqual(set(counts.values()), {DEFAULT_TRIALS_PER_CONFIGURATION})
-        # (ssh + ssh3) × 3 kịch bản × 2 editor, cộng mosh × 1 kịch bản × 2 editor.
         self.assertEqual(len(counts), 2 * 3 * 2 + 2)
 
     def test_scenario_stream_counts_reach_the_schedule(self):

@@ -1,14 +1,4 @@
-"""Đọc kết quả W1–W4 trong `pi_runs_LAN/{low,medium,high}` và tính thống kê.
-
-Mọi hình đều lấy số từ đây, nên quy tắc chọn mẫu chỉ được viết một lần:
-
-* độ trễ chỉ tính trên đơn vị có giá trị đo (lệnh, lần truyền, phím đã hiện);
-  đơn vị timeout không có độ trễ và được báo ở hình độ hoàn thành;
-* phân vị dùng nội suy tuyến tính, đúng như `harness/statistics.py::percentile`;
-* khoảng tin cậy 95 % là bootstrap theo cụm trial: các phím hay lệnh trong
-  cùng một trial không độc lập với nhau, nên lấy lại mẫu theo trial chứ không
-  theo từng đơn vị.
-"""
+# Đọc kết quả W1–W4 trong `pi_runs_LAN/{low,medium,high}` và tính thống kê.
 
 from __future__ import annotations
 
@@ -66,17 +56,12 @@ def read(workload: str, name: str) -> pd.DataFrame:
 
 
 def units(workload: str) -> pd.DataFrame:
-    """Một dòng cho mỗi đơn vị đo, kèm cờ hoàn thành và đầy đủ đã chuẩn hoá."""
     spec = WORKLOADS[workload]
     frame = read(workload, spec.units_file)
     frame["value"] = pd.to_numeric(frame[spec.value], errors="coerce")
     if workload == "w2":
-        # Lượt truyền thiếu nội dung (partial) không có thời gian hoàn tất thật;
-        # harness cũng loại chúng khỏi completion_*_ms.
         frame.loc[frame["status"] != "completed", "value"] = np.nan
     if workload in ("w3", "w4"):
-        # Phím bị kẹt (stall) vẫn hiện ra, chỉ chậm quá ngưỡng; cột `completed`
-        # của harness tính nó là hoàn thành, đúng như keystroke_completion_rate.
         frame["is_completed"] = frame["completed"].astype(int) == 1
     else:
         frame["is_completed"] = frame["status"] == "completed"
@@ -97,7 +82,6 @@ STAT_FUNCS = {"mean": np.mean, "median": np.median, "p95": percentile95}
 
 
 def stat_with_ci(frame: pd.DataFrame, stat: str, cluster: str = "trial_id"):
-    """(giá trị, cận dưới, cận trên, số mẫu) hoặc None khi không có mẫu."""
     frame = frame[np.isfinite(frame["value"])]
     if frame.empty:
         return None
@@ -129,7 +113,6 @@ def summary_table(frame: pd.DataFrame, keys=("profile", "protocol", "scenario"),
 
 
 def completion_table(workload: str) -> pd.DataFrame:
-    """Tỉ lệ hoàn thành, phân rã trạng thái và độ đầy đủ theo cấu hình."""
     frame = units(workload)
     rows = []
     for (profile, protocol, scenario), group in frame.groupby(
@@ -142,8 +125,6 @@ def completion_table(workload: str) -> pd.DataFrame:
         row["stalled_pct"] = 100 * (status == "stall").mean()
         row["partial_pct"] = 100 * (status == "partial").mean()
         row["timeout_pct"] = 100 * (status == "timeout").mean()
-        # Trạng thái còn lại (nếu có); tính bằng đếm chứ không bằng phép trừ để
-        # không sinh ra -0.00 do sai số dấu phẩy động.
         row["other_pct"] = 100 * (~status.isin(["completed", "stall", "partial",
                                                  "timeout"])).mean()
         row["completeness_pct"] = completeness(workload, group)
@@ -156,7 +137,6 @@ def completion_table(workload: str) -> pd.DataFrame:
 
 
 def completeness(workload: str, group: pd.DataFrame) -> float:
-    """NaN nghĩa là workload hoặc giao thức đó không kiểm được nội dung."""
     if workload == "w1":
         verifiable = group[group["output_verifiable"].astype(int) == 1]
         if verifiable.empty:
@@ -168,7 +148,6 @@ def completeness(workload: str, group: pd.DataFrame) -> float:
 
 
 def w4_completeness() -> pd.DataFrame:
-    """W4 kiểm tệp lưu ra mỗi trial, nằm ở stream tương tác của streams.csv."""
     streams = read("w4", "streams.csv")
     streams = streams[streams["stream_role"] == "interactive_0"]
     table = (streams.groupby(["profile", "protocol", "scenario"])["complete_outputs"]
@@ -177,10 +156,6 @@ def w4_completeness() -> pd.DataFrame:
     return table
 
 
-# W4 không có kịch bản nhiều stream gõ phím; kết nối nhiều stream của nó là MIX:
-# một stream gõ phím và hai stream tải nền. Ba stream này là "hàng W4" của các
-# hình theo từng stream. Phím: mọi phím có độ trễ (kể cả kẹt); tải nền: thao tác
-# hoàn tất, đúng như background_summary của harness.
 W4_MIX_STREAMS = Workload("w4mix", "", "", ("interactive", "command", "output"),
                           ("Keystroke", "Command", "Output"), "unit")
 

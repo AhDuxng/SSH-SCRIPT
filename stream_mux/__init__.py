@@ -1,4 +1,4 @@
-"""Bộ mở nhiều stream trên một connection để tái sử dụng."""
+# Bộ mở nhiều stream trên một connection để tái sử dụng.
 
 from .connection import (
     ConnectionAudit,

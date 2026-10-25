@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Chạy toàn bộ W4 theo config.env và ghi log cạnh thư mục kết quả.
+
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -11,7 +13,6 @@ if [[ ! -f "$CONFIG" ]]; then
   exit 2
 fi
 
-# Nạp config nhưng giữ biến môi trường truyền trực tiếp từ dòng lệnh.
 while IFS= read -r line || [[ -n "$line" ]]; do
   [[ -z "$line" || "$line" == \#* || "$line" != *=* ]] && continue
   key="${line%%=*}"
@@ -36,7 +37,6 @@ mkdir -p "$RESULT_PATH"
 source "$REPO_DIR/stream_mux/scripts/run_logging.sh"
 stream_mux_start_run_log "$RESULT_PATH" "$PROJECT_DIR/run_w4.sh" "$CONFIG"
 
-# Payload is generated and deployed before any measured connection is opened.
 "$PYTHON_COMMAND" tools/generate_payload.py "$PAYLOAD_PATH"
 
 if [[ ",${PROTOCOLS}," == *,ssh3,* ]]; then

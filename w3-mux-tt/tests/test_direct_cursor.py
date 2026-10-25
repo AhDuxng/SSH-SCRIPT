@@ -1,3 +1,5 @@
+# Kiểm thử cách W3 xác nhận ký tự tại vị trí con trỏ khi gõ trực tiếp.
+
 import sys
 import unittest
 from pathlib import Path
@@ -27,7 +29,6 @@ class FakeEndpoint:
         if self.refreshes >= self.recover_after_refresh:
             row, column = editor_origin(self.editor)
         else:
-            # Reproduce the stale Nano status-bar cursor observed in pi_runs.
             row, column = 46, 112
         return SimpleNamespace(
             row=row, column=column, write_seq=self.refreshes,

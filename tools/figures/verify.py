@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
-"""Đối chiếu độc lập mọi số trong `figures/` với dữ liệu gốc và bảng của harness.
-
-    python3 tools/figures/verify.py
-
-Không dùng `data.py` hay numpy để tính lại: đọc CSV bằng module `csv`, tính
-phân vị bằng đúng công thức của `harness/statistics.py`, rồi so với (1) CSV đi
-kèm hình và (2) `scenario_summary.csv` mà harness ghi lúc đo. Thoát mã 1 nếu
-có bất kỳ chỗ nào lệch.
-"""
+# Đối chiếu độc lập mọi số trong `figures/` với dữ liệu gốc và bảng của harness.
 
 from __future__ import annotations
 
@@ -21,8 +13,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 FIG = REPO / "figures"
 PROFILES = ("low", "medium", "high")
-TOL = 0.0051          # CSV làm tròn 2 chữ số → sai số tối đa 0,005
-SUMMARY_TOL = 0.0051  # summary của harness làm tròn 3 chữ số, hình làm tròn 2
+TOL = 0.0051
+SUMMARY_TOL = 0.0051
 FAILURES: list[str] = []
 CHECKS = 0
 
@@ -91,7 +83,6 @@ def figure_table(path):
     return table
 
 
-# 1. Số trên hình (CSV đi kèm) khớp phép tính lại từ dữ liệu thô.
 def check_latency_against_raw():
     for workload in VALUE:
         groups, _ = recompute_latency(workload)
@@ -109,7 +100,6 @@ def check_latency_against_raw():
                           f"{workload} {key}: n {row['n']} ≠ {len(values)}")
 
 
-# 2. Phép tính lại khớp bảng tổng hợp mà harness ghi lúc đo (theo editor với W3/W4).
 SUMMARY_COLUMNS = {"w1": ("mean_ms", "median_ms", "p95_ms"),
                    "w2": ("completion_mean_ms", "completion_median_ms", "completion_p95_ms"),
                    "w3": ("mean_ms", "median_ms", "p95_ms"),
@@ -136,7 +126,6 @@ def check_against_harness_summary():
                           f"≠ harness {summary[col]}")
 
 
-# 3. Tỉ lệ hoàn thành khớp harness (gộp editor theo trọng số số phím).
 COMPLETION = {"w1": ("completed_commands", "expected_commands"),
               "w2": ("completed_transfers", "expected_transfers"),
               "w3": ("completed_keystrokes", "expected_keystrokes"),
@@ -163,7 +152,6 @@ def check_completion():
                     check(int(row["units"]) == e, f"{workload} {key}: units {row['units']} ≠ {e}")
 
 
-# 4. Phân rã trạng thái cộng lại đúng 100 % và khớp số đếm thô.
 def check_breakdown():
     for workload in VALUE:
         name, _ = VALUE[workload]
@@ -188,7 +176,6 @@ def check_breakdown():
                           f"{workload} {profile} {key} {column}: {table[key][column]} ≠ {expected:.4f}")
 
 
-# 5. Độ đầy đủ: W1/W2 khớp harness, W4 khớp tệp lưu ra trong trials/streams, Mosh W1 là N/A.
 def check_completeness():
     for workload in ("w1", "w2"):
         table = {(r["profile"], r["protocol"], r["scenario"]): r
@@ -219,7 +206,6 @@ def check_completeness():
         check(row["completeness_pct"] == "", "w3 không kiểm nội dung nên phải là N/A")
 
 
-# 6. Thời gian dựng phiên khớp trials.csv và harness.
 def check_setup():
     for workload in VALUE:
         table = figure_table(FIG / f"{workload}-fig" / f"{workload}_setup_stats.csv")
@@ -243,7 +229,6 @@ def check_setup():
                           f"{workload} setup harness {profile} {key} {stat}")
 
 
-# 7. Độ thay đổi tương đối khớp phép tính lại từ thô.
 def check_relative():
     for workload in VALUE:
         groups, _ = recompute_latency(workload)
@@ -255,7 +240,6 @@ def check_relative():
                   f"{row['change_pct']} ≠ {100 * (a - b) / b:.4f}")
 
 
-# 8. Khoảng tin cậy chứa điểm ước lượng; mọi số thực đúng hai chữ số.
 def check_ci_and_rounding():
     for path in sorted(FIG.glob("**/*.csv")):
         for row in rows(path):
@@ -267,7 +251,6 @@ def check_ci_and_rounding():
                     check(len(text.split(".")[1]) == 2, f"{path.name} {column}={text} không đủ 2 chữ số")
 
 
-# 9. CSV của thư mục paper là đúng các số của thư mục workload.
 def check_paper_consistency():
     for workload in ("w1", "w3", "w4"):
         source = figure_table(FIG / f"{workload}-fig" / f"{workload}_latency_stats.csv")
@@ -295,7 +278,6 @@ def check_paper_consistency():
               row["completeness_pct"] == source[key]["completeness_pct"], f"paper reliability {key}")
 
 
-# 10. Đủ tệp, mỗi hình có cả PDF và PNG, PDF nhúng font TrueType (Type 42).
 def check_files():
     pdfs = sorted(FIG.glob("**/*.pdf"))
     check(len(pdfs) > 0, "không có PDF nào")
@@ -307,7 +289,6 @@ def check_files():
         check(b"/FontFile2" in content, f"{pdf.name} không nhúng font")
 
 
-# 11. Bộ hình chính của paper: số khớp thư mục workload và phép tính lại từ thô.
 def check_paper_main():
     main = FIG / "paper"
     for number, workload in enumerate(("w1", "w2", "w3", "w4"), start=1):
@@ -356,7 +337,6 @@ def check_paper_main():
         check(row == source[key], f"fig7 {key}")
 
 
-# 12. Tải nền W4: khớp thô và khớp background_summary của harness.
 def check_background():
     table = figure_table(FIG / "w4-fig" / "w4_background_stats.csv")
     for profile in PROFILES:
@@ -387,7 +367,6 @@ def check_background():
         check(row["value"] == table[key]["value"], f"fig8 {key}")
 
 
-# 13. Burst W2 (pi_runs_reno/{4,8,16}kb/high): thô, harness và các hình paper.
 def check_burst():
     root = REPO / "w2-mux-tt" / "pi_runs_reno"
     folder = FIG / "w2-fig" / "burst"
@@ -446,7 +425,6 @@ def check_burst():
         check(paper == origin, f"{name} khác {source}")
 
 
-# 14. Ba cặp thiết bị: thô, harness, và bản chép vào paper.
 TESTBED_DIRS = {"pi-pi": ("pi_runs", ("low", "medium", "high")),
                 "pi-pc-lan": ("pi_runs_LAN", ("low", "medium", "high")),
                 "pi-aws": ("pi_runs_server", ("real",))}
@@ -520,7 +498,6 @@ def check_testbeds():
                           f"testbed completion {workload} {testbed} {condition} {protocol} {scenario}")
 
 
-# 15. AI_Agent_terminal: tính lại từ calls/connections/agents/tệp gốc.
 def check_agent():
     root = REPO / "AI_Agent_terminal" / "results-new-pc"
     out = FIG / "agent"
@@ -619,7 +596,6 @@ def check_agent():
                           ("fig18_agent_session_breakdown", "agent_session_breakdown"),
                           ("fig20_agent_w4_completion", "agent_w4_completion_breakdown")):
         check(rows(FIG / "paper" / f"{paper}.csv") == rows(out / f"{source}.csv"), f"{paper} khác {source}")
-    # Độ trễ theo từng stream (fig21) và tải nền W4 (fig22) tính lại từ tệp thô.
     per_stream = {"w1": ("w1_streams.csv", "latency_ms", "stream_index", "W1-S2", "W1-S4"),
                   "w2": ("w2_transfers.csv", "completion_latency_ms", "stream_index", "W2-S2", "W2-S4"),
                   "w3": ("w3_keystrokes.csv", "latency_ms", "stream_role", "W3-I2", "W3-I4")}
@@ -677,7 +653,6 @@ def check_agent():
         check(rows(FIG / "paper" / f"{paper}.csv") == origin, f"{paper} khác bảng gốc")
 
 
-# 16. Stream nhanh nhất / chậm nhất trong cùng vòng (fig23, fig24): tính lại từ tệp thô.
 def check_fairness():
     sources = {
         "script": (lambda w, p: REPO / f"{w}-mux-tt" / "pi_runs_LAN" / p / "results",
@@ -734,7 +709,6 @@ def check_fairness():
               rows(FIG / "fairness" / "stream_spread_4streams.csv"), f"{paper} khác bảng fairness")
 
 
-# 16. Heatmap ΔM mean theo cặp thiết bị: tính lại từ bảng testbeds (đã kiểm với thô ở mục 14).
 def check_delta_testbeds():
     path = FIG / "paper" / "supplementary" / "fig_ssh3_vs_ssh.csv"
     table = rows(path)
@@ -760,7 +734,6 @@ def check_delta_testbeds():
                   f"ΔM panel (a) khác bản cũ {row['condition']} {row['scenario']}")
 
 
-# 17. Ma trận độ trễ từng stream (fig25): tính lại từng ô từ dữ liệu thô.
 def check_stream_matrix():
     table = {(r["workload"], r["protocol"], r["scenario"], r["stream"], r["testbed"], r["condition"]): r
              for r in rows(FIG / "paper" / "fig25_stream_latency_matrix.csv")}
@@ -794,7 +767,6 @@ def check_stream_matrix():
                       and int(row["n"]) == len(values),
                       f"fig25 {workload} {protocol} {scenario} #{stream} {testbed} {condition}: "
                       f"{row['mean_ms']} ≠ {statistics.fmean(values):.4f}")
-    # Ô † : agent W1-S1 = mean t_tool_ms của lời gọi đã chạy, không bị từ chối.
     for profile in PROFILES:
         groups = defaultdict(list)
         for c in rows(REPO / "AI_Agent_terminal" / "results-new-pc" / profile / "w1" / "calls.csv"):
@@ -815,7 +787,6 @@ def check_stream_matrix():
         check(r["metric"] == expected, f"fig25 metric sai {r['workload']} {r['scenario']} {r['testbed']}")
 
 
-# 18. Ba stream của W4-MIX (hàng W4 của fig5 và fig21) và bốn hình agent fig26–fig29.
 def mix_stream_groups(keystroke_path, background_path):
     groups = defaultdict(list)
     for unit in rows(keystroke_path):

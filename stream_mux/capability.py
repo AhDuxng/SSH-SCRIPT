@@ -1,9 +1,4 @@
-"""Khả năng của từng giao thức, dùng để quyết định ma trận thí nghiệm.
-
-Đây là nguồn sự thật duy nhất cho câu hỏi "giao thức nào được phép chạy kịch
-bản nhiều stream". Không nơi nào khác trong repository được phép kiểm tra tên
-giao thức để suy ra điều đó.
-"""
+# Khả năng của từng giao thức, dùng để quyết định ma trận thí nghiệm.
 
 from __future__ import annotations
 
@@ -12,7 +7,6 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class ProtocolCapability:
-    """Mô tả những gì một giao thức thực sự cung cấp ở tầng vận chuyển."""
 
     name: str
     label: str
@@ -20,13 +14,10 @@ class ProtocolCapability:
     stream_semantics: str
     rationale: str
 
-    # Số vai trò logic tối đa mà giao thức có thể phục vụ trên một connection.
     def max_concurrent_streams(self, requested: int) -> int:
         return requested if self.supports_multi_stream else 1
 
 
-# Mosh chỉ được đánh giá ở kịch bản một workload: nó không có stream logic
-# tương đương SSH channel hay QUIC stream.
 CAPABILITIES: dict[str, ProtocolCapability] = {
     "ssh": ProtocolCapability(
         name="ssh",
@@ -57,7 +48,6 @@ CAPABILITIES: dict[str, ProtocolCapability] = {
 KNOWN_PROTOCOLS = tuple(CAPABILITIES)
 
 
-# Tra cứu khả năng của một giao thức.
 def capability(protocol: str) -> ProtocolCapability:
     try:
         return CAPABILITIES[protocol]
@@ -68,13 +58,11 @@ def capability(protocol: str) -> ProtocolCapability:
         ) from exc
 
 
-# Cho biết một giao thức có chạy được kịch bản với số stream yêu cầu hay không.
 def supports_stream_count(protocol: str, stream_count: int) -> bool:
     if stream_count < 1:
         raise ValueError(f"stream_count phải >= 1, nhận {stream_count}")
     return stream_count == 1 or capability(protocol).supports_multi_stream
 
 
-# Nhãn hiển thị trên hình và bảng tổng hợp.
 def label(protocol: str) -> str:
     return capability(protocol).label

@@ -1,21 +1,5 @@
 #!/usr/bin/env python3
-"""Tỉ lệ hoàn thành, độ đầy đủ output và CDF độ trễ phím (W3, W4).
-
-    python3 tools/figures/reliability.py
-
-1. figures/reliability/completion_rate.{pdf,png,csv}
-   figures/reliability/output_completeness.{pdf,png,csv}
-   Heatmap: hàng = workload · giao thức (gộp mọi kịch bản và mọi stream: tổng đơn
-   vị đạt / tổng đơn vị), cột = cặp thiết bị · điều kiện.
-   Hoàn thành: W1 lệnh hoàn tất, W2 lượt truyền hoàn tất, W3/W4 phím hiện ra (kể
-   cả phím kẹt, như harness); W1 1 stream của AI agent: tool call chạy xong.
-   Đầy đủ: W1 nội dung lệnh khớp (Mosh không kiểm được), W2 payload khớp, W4 tệp
-   lưu ra khớp probe. W3 không kiểm nội dung; agent W1 1 stream và agent W4 không
-   ghi phép kiểm này. Các ô đó ghi N/A.
-
-2. figures/w3-fig/w3_keystroke_cdf_<thiết bị>, figures/w4-fig/w4_keystroke_cdf_<thiết bị>
-   Hàng = điều kiện mạng, cột = kịch bản; mọi stream của kịch bản gộp lại.
-"""
+# Tỉ lệ hoàn thành, độ đầy đủ output và CDF độ trễ phím (W3, W4).
 
 from __future__ import annotations
 
@@ -30,18 +14,17 @@ from matplotlib.colors import Normalize
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import agent  # noqa: E402
-import charts  # noqa: E402
-import data  # noqa: E402
-import style  # noqa: E402
-import testbeds  # noqa: E402
-import workloads  # noqa: E402
-from style import INK, PROFILE_LABELS, PROFILE_SHORT, PROTOCOL_STYLE  # noqa: E402
+import agent
+import charts
+import data
+import style
+import testbeds
+import workloads
+from style import INK, PROFILE_LABELS, PROFILE_SHORT, PROTOCOL_STYLE
 
 OUT = data.REPO / "figures"
 COLUMNS = [("pi-pi", c) for c in data.PROFILES] + [("pi-pc-lan", c) for c in data.PROFILES] \
     + [("pi-aws", "real")] + [("agent", c) for c in data.PROFILES]
-# Nhãn cột heatmap ngắn: ô chỉ rộng ~0,5 in mà chữ 12,5 pt.
 HEAT_X = {"low": "Low", "medium": "Med.", "high": "High", "real": "Real"}
 COLUMN_GROUPS = (("pi-pi", "Pi → Pi\nemulated\npath"), ("pi-pc-lan", "Pi → PC\nemulated\npath"),
                  ("pi-aws", "Pi → cloud\nserver\nInternet"), ("agent", "AI agent\nPC → Pi"))
@@ -52,12 +35,10 @@ SCENARIO_LABEL = {"W1-S1": "1 stream", "W1-S2": "2 streams", "W1-S4": "4 streams
 WRITTEN: list[str] = []
 
 
-# --------------------------------------------------------------------------- tỉ lệ
 KEYS = ["workload", "testbed", "condition", "protocol"]
 
 
 def _counts(frame, testbed_col, condition_col, done, checked, complete, workload):
-    """Đếm theo đơn vị: tổng, hoàn thành, kiểm được nội dung, đầy đủ."""
     return pd.DataFrame({"workload": workload.upper(), "testbed": frame[testbed_col],
                          "condition": frame[condition_col], "protocol": frame["protocol"],
                          "units": 1, "done": done.astype(int), "checked": checked.astype(int),
@@ -65,7 +46,6 @@ def _counts(frame, testbed_col, condition_col, done, checked, complete, workload
 
 
 def unit_counts(workload: str) -> pd.DataFrame:
-    """Mọi đơn vị đo của workload trên bốn cặp thiết bị, gộp mọi kịch bản và stream."""
     parts = []
     script = testbeds.units(workload)
     agent_units = agent.native_units(workload).assign(testbed="agent")
@@ -90,7 +70,6 @@ def unit_counts(workload: str) -> pd.DataFrame:
         parts.append(_counts(calls, "testbed", "profile", calls["status"] == "completed",
                              none, none, workload))
     if workload == "w4":
-        # Độ đầy đủ W4 = tệp lưu ra khớp probe, một lần kiểm mỗi trial (stream gõ phím).
         streams = testbeds.read("w4", "streams.csv")
         streams = streams[streams["stream_role"] == "interactive_0"]
         ok = pd.to_numeric(streams["complete_outputs"], errors="coerce").fillna(0) == 1
@@ -166,8 +145,6 @@ def build_rates() -> None:
                         "completion_pct", "completeness_pct"]].copy()
     for column in ("completion_pct", "completeness_pct"):
         out[column] = out[column].round(2)
-    # Độ đầy đủ chỉ vẽ W2: payload 100 KiB là nơi duy nhất kiểm nội dung theo từng
-    # đơn vị ở mọi giao thức và mọi cặp thiết bị.
     for name, column, label, shown, part in (
             ("completion_rate", "completion_pct", "Completion rate (%)", None, out),
             ("output_completeness", "completeness_pct", "Completeness (%)", ("W2",),
@@ -178,7 +155,6 @@ def build_rates() -> None:
         WRITTEN.extend(style.save(rate_heatmap(table, column, label, shown), stem))
 
 
-# --------------------------------------------------------------------------- CDF
 def keystroke_units(workload: str) -> pd.DataFrame:
     script = testbeds.units(workload)[["testbed", "condition", "protocol", "scenario", "value"]]
     native = agent.native_units(workload).rename(columns={"profile": "condition"})

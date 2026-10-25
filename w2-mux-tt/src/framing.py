@@ -1,4 +1,4 @@
-"""Tách payload và dấu mốc của lệnh W2 gửi trực tiếp."""
+# Tách payload và dấu mốc của lệnh W2 gửi trực tiếp.
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ DONE_PATTERN = re.compile(rb"__W2TT_DONE__:([0-9a-f]{24}):(-?[0-9]+)")
 
 @dataclass
 class TerminalControlFilter:
-    """Loại control sequence kể cả khi bị chia giữa hai read chunk."""
 
     state: str = "text"
 
@@ -49,12 +48,10 @@ class TerminalControlFilter:
         return bytes(output)
 
 
-# Tạo token duy nhất và ổn định cho một yêu cầu W2.
 def request_token(request_id: str) -> str:
     return hashlib.sha256(request_id.encode("utf-8")).hexdigest()[:24]
 
 
-# Tạo dòng Bash chạy lệnh output trực tiếp giữa hai dấu mốc.
 def build_direct_line(command: str, token: str, background: bool) -> bytes:
     body = (
         "printf '__W2TT_%s__:%s\\n' START '" + token + "'; "
@@ -70,7 +67,6 @@ def build_direct_line(command: str, token: str, background: bool) -> bytes:
 
 @dataclass(frozen=True)
 class MarkerEvent:
-    """Biểu diễn dấu bắt đầu, một dòng payload hoặc dấu hoàn thành."""
 
     kind: str
     token: str = ""
@@ -80,12 +76,10 @@ class MarkerEvent:
 
 @dataclass
 class MarkerDecoder:
-    """Tách từng dòng và loại mã điều khiển terminal của Mosh."""
 
     pending: bytes = b""
     controls: TerminalControlFilter = field(default_factory=TerminalControlFilter)
 
-    # Nhận thêm byte và trả về các sự kiện W2 hoàn chỉnh.
     def feed(self, chunk: bytes) -> list[MarkerEvent]:
         cleaned = self.controls.feed(chunk).replace(b"\r\n", b"\n")
         cleaned = cleaned.replace(b"\r", b"\n")

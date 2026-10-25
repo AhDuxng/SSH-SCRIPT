@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Build ssh3-server từ SSH3 gốc với thuật toán chống tắc nghẽn đã chọn.
+
 set -euo pipefail
 
 SHARED_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -31,7 +33,6 @@ fi
 source "$SHARED_DIR/scripts/go_toolchain.sh"
 stream_mux_require_go || exit 2
 
-# Tìm một checkout SSH3 đã có commit cần dùng để build được khi mất Internet.
 find_cached_source() {
   local git_dir candidate
   while IFS= read -r git_dir; do

@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Vẽ hình W4 từ bảng tổng hợp đã xử lý.
-
-W4 chỉ đánh giá SSH và SSH3: kịch bản tải nền cần workload chạy song song với
-editor, mà một terminal session không làm được điều đó khi vẫn phải đo độ trễ
-phím. Mosh được đánh giá ở W1/W2/W3 với kịch bản một workload.
-"""
+"""Vẽ hình W4 từ bảng tổng hợp đã xử lý."""
 
 from __future__ import annotations
 
@@ -18,9 +13,9 @@ from pathlib import Path
 REPO_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_DIR))
 
-import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.pyplot as plt
 
-from harness.plotting import (  # noqa: E402
+from harness.plotting import (
     WIDE,
     Series,
     clear_figures,
@@ -34,7 +29,6 @@ from harness.plotting import (  # noqa: E402
 
 SCENARIOS = ("W4-CMD", "W4-OUTPUT", "W4-MIX")
 EDITORS = ("vim", "nano")
-# W4 không đánh giá Mosh: xem constants.PROTOCOLS.
 PROTOCOL_ORDER = ("ssh", "ssh3")
 
 
@@ -56,13 +50,10 @@ def plot_by_editor(lookup, output_dir, column, title, ylabel, stem, *, percent=F
             )
             for protocol in PROTOCOL_ORDER
         ]
-        # Hình tỷ lệ vẫn phải hiện số: đây là con số công bố, và mắt không đọc
-        # được chênh lệch 98,7 % với 99,4 % trên một trục 0–100 %.
         grouped_bars(axis, SCENARIOS, series, percent=percent)
         axis.set_title(editor.capitalize())
     axes[0].set_ylabel(ylabel)
     if percent:
-        # Trục tỷ lệ luôn kín tới 100 %, không còn góc trống cho chú giải.
         deduplicated_legend(
             axes[0], sources=axes, ncol=3, loc="upper center",
             bbox_to_anchor=(1.03, -0.10),
@@ -73,14 +64,6 @@ def plot_by_editor(lookup, output_dir, column, title, ylabel, stem, *, percent=F
     save_figure(figure, output_dir, stem)
 
 
-# Tải nền: tỷ lệ hoàn thành và tỷ lệ đầy đủ output của workload chạy song song
-# với editor.
-#
-# Giữ nguyên ba chiều mà background_summary.csv đã tách — editor, kịch bản và
-# vai trò — thay vì cộng dồn chúng lại: một tải nền hỏng chỉ trong W4-MIX với
-# vim là kết quả có ý nghĩa, gộp vào trung bình chung thì mất hẳn. Tỷ lệ được
-# đọc thẳng từ cột trong CSV, không tính lại, để hình và bảng không bao giờ
-# lệch nhau.
 def background_index(rows):
     return {
         (row["editor"], row["protocol"], row["scenario"], row["stream_role"]): row
@@ -90,8 +73,6 @@ def background_index(rows):
 
 def plot_background_rate(rows, output_dir, column, title, ylabel, stem):
     lookup = background_index(rows)
-    # Chỉ vẽ tổ hợp kịch bản × vai trò thực sự có trong ma trận: W4-CMD không
-    # có tải nền output, W4-OUTPUT không có tải nền command.
     columns = sorted({(key[2], key[3]) for key in lookup})
     names = [f"{scenario}\n{role}" for scenario, role in columns]
 
@@ -115,8 +96,6 @@ def plot_background_rate(rows, output_dir, column, title, ylabel, stem):
         axis.set_title(editor.capitalize())
         axis.tick_params(axis="x", labelsize=6)
     axes[0][0].set_ylabel(ylabel)
-    # Cột chạm 100 % nên không còn chỗ trống trong khung; chú giải phải nằm
-    # dưới trục thay vì đè lên dữ liệu.
     deduplicated_legend(
         axes[0][0], sources=axes[0], ncol=3, loc="upper center",
         bbox_to_anchor=(1.03, -0.14), fontsize=7,
@@ -125,20 +104,16 @@ def plot_background_rate(rows, output_dir, column, title, ylabel, stem):
     save_figure(figure, output_dir, stem)
 
 
-# W4 không có stream_summary.csv: streams.csv là một dòng cho mỗi trial × vai
-# trò, nên phải gộp ở đây (README mô tả streams.csv là nguồn per-role).
 ROLE_ORDER = ("interactive", "command", "output")
 ROLE_LABEL = {
     "interactive": "Interactive\n(render phím)",
     "command": "Command\n(hoàn thành lệnh)",
     "output": "Output\n(hoàn thành luồng)",
 }
-# Quá ngưỡng này thì cột nhỏ nhất biến mất trên trục thẳng, phải chuyển sang log.
 LOG_SPREAD_THRESHOLD = 25.0
 
 
 def plot_scenario_streams(streams, output_dir, column, title, stem_template):
-    """Mỗi kịch bản một hình, hiện đủ mọi stream của kịch bản đó."""
     for editor in EDITORS:
         for scenario in SCENARIOS:
             samples = {}
@@ -189,7 +164,6 @@ def plot_scenario_streams(streams, output_dir, column, title, stem_template):
                 + (f" Trục log vì các stream chênh nhau {spread:.0f} lần."
                    if log else "")
             )
-            # Không bọc dòng thì bbox_inches="tight" nới hình rộng gấp đôi.
             width = figure.get_size_inches()[0]
             figure.text(
                 0.5, -0.09,
@@ -225,15 +199,6 @@ def main() -> int:
             f"W4 — độ trễ tương tác dưới tải nền, {metric.upper()}{suffix}",
             "Độ trễ (ms)", f"figure_1_interactive_latency_{metric}",
         )
-    # Hình tỷ lệ hoàn thành đã chuyển sang `tools/plot_reliability.py`.
-    #
-    # Lý do: dữ liệu độ tin cậy có trung vị 100,00 % ở gần như mọi ô, nên
-    # cột vẽ từ 0 đến 100 làm mọi cột trông y hệt nhau và giấu mất đúng chỗ
-    # hỏng. Bộ vẽ mới dùng ma trận nhiệt tô theo mức THIẾU HỤT so với 100 %,
-    # in số trong ô, và gộp cả ba mức mạng vào MỘT hình — việc hàm ở đây
-    # không làm được vì nó chỉ nhìn thấy một thư mục results.
-    #
-    #   python3 tools/plot_reliability.py w4 <thư-mục-chứa-low/medium/high>
 
     plot_background_rate(
         background, args.output_dir, "completion_rate_pct",

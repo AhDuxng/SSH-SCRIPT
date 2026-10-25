@@ -1,4 +1,4 @@
-"""Hằng số và schema CSV của W3."""
+# Hằng số và schema CSV của W3.
 
 PROTOCOLS = ("ssh", "ssh3", "mosh")
 EDITORS = ("vim", "nano")

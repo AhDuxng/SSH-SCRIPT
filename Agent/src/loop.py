@@ -1,10 +1,4 @@
-"""Vòng lặp agent: hỏi model, chạy công cụ, lặp lại tới khi có câu trả lời.
-
-System prompt cố ý **rất ngắn**. Đây không phải chi tiết thẩm mỹ: nó được gửi
-lại ở mỗi lượt gọi model, và trên CPU không có GPU thì khâu nạp prompt là phần
-đắt nhất. Gemini CLI tốn khoảng 17 000 token cho việc này; bản dưới đây dưới
-200 token, tức nhanh hơn khoảng hai bậc ở khâu đó.
-"""
+# Vòng lặp agent: hỏi model, chạy công cụ, lặp lại tới khi có câu trả lời.
 
 from __future__ import annotations
 
@@ -25,13 +19,9 @@ SYSTEM_PROMPT = (
 
 MAX_STEPS = 8
 
-# Hạn mức thời gian mặc định cho một lượt, tính bằng giây. Phải NHỎ HƠN
-# `W5_TURN_TIMEOUT_SECONDS` của wrapper, nếu không client sẽ bỏ cuộc trước và
-# lượt đo mất sạch mốc thay vì kết thúc gọn với một trạng thái đọc được.
 TURN_BUDGET_S = 240.0
 
 
-# Nạp tệp ngữ cảnh của thư mục làm việc, cùng quy ước với Gemini CLI.
 def load_context(toolbox: Toolbox, filename: str) -> str:
     try:
         return toolbox.read_file(filename).strip()
@@ -43,17 +33,12 @@ def run_turn(client: OllamaClient, toolbox: Toolbox, emitter: Emitter,
              prompt: str, context_file: str = "GEMINI.md",
              max_steps: int = MAX_STEPS,
              budget_s: float = TURN_BUDGET_S) -> str:
-    """Chạy một lượt. Trả về: completed, max_steps, budget hoặc error."""
     started_at = time.monotonic()
     empty_steps = 0
     use_tools = True
     session_id = str(uuid.uuid4())
     emitter.init(session_id, client.model)
 
-    # Đặc tả công việc phải nằm trong TIN NHẮN NGƯỜI DÙNG, không phải system
-    # prompt. Model 3B đọc lướt system prompt: khi để đặc tả ở đó, nó bỏ qua
-    # và tự bịa ra tên tệp (đã quan sát: đi đọc log.txt trong khi đặc tả bảo
-    # tạo analyze_log.py). Chuyển sang user message thì nó bám đúng đề.
     context = load_context(toolbox, context_file)
     blocks = []
     if context:
@@ -80,11 +65,6 @@ def run_turn(client: OllamaClient, toolbox: Toolbox, emitter: Emitter,
         emitter.api_response(now_ms() - started, stats["prompt_tokens"],
                              stats["output_tokens"])
 
-        # Bước rỗng: model không trả chữ nào mà cũng không gọi công cụ nào.
-        # Thường là do chạm trần num_predict giữa một lời gọi công cụ, khi đó
-        # Ollama vứt cả khối (đã đo: 80 giây sinh 768 token, content rỗng,
-        # tool_calls rỗng). Coi đó là "xong" thì lượt kết thúc tay trắng, nên
-        # nhắc lại một lần rồi mới bỏ cuộc.
         if not tool_calls and not text.strip():
             reason = stats.get("done_reason") or "không rõ"
             if empty_steps >= 2:
@@ -92,17 +72,10 @@ def run_turn(client: OllamaClient, toolbox: Toolbox, emitter: Emitter,
                 return "empty"
             empty_steps += 1
             if empty_steps == 1:
-                # Lần đầu: GIỮ tools. Vai trò nào phải ghi tệp thì tắt tools là
-                # cầm chắc hỏng — đã đo: vai trò `data` tụt xuống 0/1 vì lần
-                # thử lại không còn công cụ để ghi.
                 hint = ("Your previous reply was empty "
                         f"(reason: {reason}). Make ONE short tool call now, "
                         "and keep its arguments as short as the task allows.")
             else:
-                # Lần hai: bỏ tools. Bộ phân tích tool-call của template Ollama
-                # nuốt luôn phần model sinh ra khi nó không dựng nổi một lời
-                # gọi hợp lệ (đã đo: done_reason=stop, 82 token, content rỗng,
-                # tool_calls null). Bỏ tools thì ít nhất chữ cũng ra được.
                 use_tools = False
                 hint = ("Your reply was empty again. Answer in plain text, "
                         "in at most 5 lines.")
@@ -124,6 +97,5 @@ def run_turn(client: OllamaClient, toolbox: Toolbox, emitter: Emitter,
             messages.append({"role": "tool", "name": call["name"],
                              "content": detail})
 
-    # Hết số bước mà model vẫn gọi tool: dừng và nói rõ, không giả vờ xong.
     emitter.error(f"đã dùng hết {max_steps} bước mà chưa có câu trả lời cuối")
     return "max_steps"

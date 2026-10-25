@@ -1,18 +1,5 @@
 #!/usr/bin/env python3
-"""Quy đổi bộ đếm mạng thô thành chỉ số giải thích chênh lệch SSH vs SSH3.
-
-Ba câu hỏi mà bảng này trả lời trực tiếp:
-  1. Mỗi giao thức đẩy bao nhiêu gói lên dây cho cùng một khối payload?
-     (kiểm định giả thuyết kích thước gói QUIC 1252 so với TCP MSS ~1448)
-  2. Tỉ lệ byte trên dây so với payload là bao nhiêu?
-     (chi phí phát lại thực tế, không phải suy đoán)
-  3. TCP nhận ra và hoàn tác bao nhiêu lần mất gói giả?
-     (TCPDSACKRecv, TCPSpuriousRTOs — quic-go không có cơ chế tương đương)
-
-Giới hạn: bộ đếm /proc/net là của TOÀN MÁY, không tách theo connection. Cột
-TCP ở hàng ssh3 vì thế là nhiễu nền (SSH điều khiển, Tailscale), không phải
-lưu lượng đo. Chỉ so cột TCP giữa các hàng ssh với nhau.
-"""
+# Quy đổi bộ đếm mạng thô thành chỉ số giải thích chênh lệch SSH vs SSH3.
 
 from __future__ import annotations
 
@@ -23,7 +10,7 @@ from pathlib import Path
 REPO_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_DIR))
 
-from harness.results import write_rows  # noqa: E402
+from harness.results import write_rows
 
 SUMMARY_FIELDS = (
     "protocol", "scenario", "stream_count", "side", "trials",
@@ -35,7 +22,6 @@ SUMMARY_FIELDS = (
 )
 
 
-# Cộng dồn hiệu số bộ đếm theo (protocol, scenario, side).
 def aggregate(counter_rows):
     totals: dict[tuple, dict[str, int]] = {}
     trials: dict[tuple, set] = {}
@@ -55,7 +41,6 @@ def aggregate(counter_rows):
     return totals, trials
 
 
-# Số byte payload thật sự đã đo được trong mỗi tổ hợp.
 def payload_totals(transfer_rows):
     out: dict[tuple, int] = {}
     for row in transfer_rows:
@@ -80,7 +65,6 @@ def build_summary(counter_rows, transfer_rows):
     for key in sorted(totals):
         protocol, scenario, streams, side = key
         counts = totals[key]
-        # netem là nguồn chính xác nhất khi có; nếu không thì dùng qdisc gốc.
         wire_bytes = counts.get("tc.netem.bytes") or counts.get("tc.root.bytes", 0)
         wire_packets = (
             counts.get("tc.netem.packets") or counts.get("tc.root.packets", 0)
@@ -130,9 +114,6 @@ def main() -> int:
         return 0
     write_rows(result_dir / "network_summary.csv", SUMMARY_FIELDS, summary)
 
-    # tc chỉ đếm chiều RA. Trong W2 bên gửi payload là server, nên hàng
-    # side=server mới trả lời được câu hỏi về số gói và chi phí phát lại;
-    # hàng side=client chỉ là chiều ACK.
     print("\n[MẠNG] chiều gửi payload (side=server) — gói và chi phí phát lại:")
     header = (
         f"{'proto':<6}{'kịch bản':<9}{'side':<8}{'gói':>9}{'byte/gói':>10}"

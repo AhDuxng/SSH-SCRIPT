@@ -1,14 +1,6 @@
 #!/usr/bin/env bash
 # Chạy một lần đo CHẨN ĐOÁN có qlog ở cả hai đầu, rồi tự hoàn tác server.
-#
-# Dùng: bash stream_mux/scripts/qlog_run.sh <workload-dir> [config.env]
-#   ví dụ: bash stream_mux/scripts/qlog_run.sh w2-mux-tt
-#
-# Biến truyền thêm được chuyển thẳng cho run_wN.sh, ví dụ:
-#   TRIALS_PER_COMBINATION=1 SAMPLES_PER_STREAM_PER_TRIAL=20 SCENARIOS=W2-S1
-#
-# KHÔNG dùng cho lần đo lấy số liệu chính: qlog ghi ~0.5 MB cho mỗi MB dữ
-# liệu và sẽ làm chậm chính phép đo.
+
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -23,7 +15,6 @@ NAME="$(basename "$WORKLOAD_DIR")"
 RUNNER="run_${NAME%%-*}.sh"
 [[ -f "$RUNNER" ]] || { echo "Không có $RUNNER" >&2; exit 2; }
 
-# Đọc cấu hình đủ để biết server và cách đăng nhập.
 cfg() { sed -n "s/^$1=//p" "$CONFIG" | tail -1 | tr -d '"'"'"''; }
 SERVER_USER="$(cfg SERVER_USER)"
 SERVER_HOST="$(cfg SERVER_HOST)"
@@ -38,7 +29,6 @@ DROPIN="/etc/systemd/system/ssh3-server.service.d/qlog.conf"
 
 SSH_OPTS=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
 
-# Luôn trả server về nguyên trạng, kể cả khi lần chạy hỏng giữa chừng.
 server_qlog_off() {
   echo "[QLOG] tắt qlog trên $SRV và khôi phục service"
   ssh -t "${SSH_OPTS[@]}" "$SRV" "

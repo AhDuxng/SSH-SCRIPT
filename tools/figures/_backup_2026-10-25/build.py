@@ -1,14 +1,5 @@
 #!/usr/bin/env python3
-"""Vẽ toàn bộ hình W1–W4 từ `pi_runs_LAN` vào `figures/`.
-
-    python3 tools/figures/build.py
-
-Kết quả:
-    figures/w1-fig … w4-fig/   mọi kiểu hình của từng workload
-    figures/paper/             bộ hình chính đã chọn cho paper
-Mỗi hình có bản .pdf (đưa vào LaTeX), .png (xem nhanh) và .csv chứa đúng các
-số đã vẽ, làm tròn hai chữ số sau dấu phẩy.
-"""
+# Vẽ toàn bộ hình W1–W4 từ `pi_runs_LAN` vào `figures/`.
 
 from __future__ import annotations
 
@@ -23,10 +14,10 @@ from matplotlib.colors import Normalize, TwoSlopeNorm
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import charts  # noqa: E402
-import data  # noqa: E402
-import style  # noqa: E402
-from style import PROFILE_SHORT, PROTOCOL_STYLE, STAT_LABELS  # noqa: E402
+import charts
+import data
+import style
+from style import PROFILE_SHORT, PROTOCOL_STYLE, STAT_LABELS
 
 OUT = data.REPO / "figures"
 PROFILES = data.PROFILES
@@ -95,13 +86,6 @@ def matrix(table, rows, column="value", stat=None):
     return out
 
 
-# --------------------------------------------------------------------------- #
-# Hình theo từng workload
-
-
-# Mosh ở W3 đo phản hồi do dự đoán cục bộ (không chờ server), nên giá trị dưới
-# 1 ms của nó không cùng bản chất với các ô khác; đánh dấu ở nhãn hàng và loại
-# khỏi việc chọn đáy thang màu để các ô còn lại vẫn phân biệt được.
 LOCAL_ECHO = {("mosh", "W3-I1")}
 
 
@@ -157,7 +141,6 @@ def cdf_grid(units_frame, spec, ylabel_unit, categories=None):
 
 
 def relative_change(table):
-    """(SSH3 − SSH) / SSH × 100 cho từng profile, kịch bản và thống kê."""
     rows = []
     for (profile, scenario, stat), group in table.groupby(["profile", "scenario", "stat"]):
         values = dict(zip(group["protocol"], group["value"]))
@@ -169,7 +152,6 @@ def relative_change(table):
 
 
 def relative_heatmaps(change, row_specs):
-    """row_specs: list of (scenario, label)."""
     fig, axes = plt.subplots(1, 3, figsize=(style.DOUBLE_COLUMN, 0.32 * len(row_specs) + 1.0),
                              sharey=True)
     grids = []
@@ -301,8 +283,6 @@ def build_w2_extras(units, spec, out):
                      out / f"w2_{name}_bars_{stat}")
 
     summary = data.read("w2", "network_summary.csv")
-    # Mỗi dòng là một phía (client, server) của cùng một lượng payload, nên
-    # tổng byte trên dây hai phía chia cho payload một lần.
     grouped = summary.groupby(["profile", "protocol", "scenario"])
     wire = (grouped["wire_bytes"].sum() / grouped["payload_bytes"].first()) \
         .rename("value").reset_index()
@@ -333,16 +313,11 @@ def build_w4_background(out):
                  out / f"w4_background_bars_{stat}")
 
 
-# --------------------------------------------------------------------------- #
-# Bộ hình cho paper
-
-
 PER_STREAM = {"w1": ("samples.csv", "stream_index"), "w2": ("transfers.csv", "stream_index"),
               "w3": ("keystrokes.csv", "stream_role")}
 
 
 def per_stream_table(key, units):
-    """Độ trễ của từng stream trong kịch bản 4 stream (W1–W3)."""
     four = units[pd.to_numeric(units["stream_count"], errors="coerce") == 4].copy()
     column = PER_STREAM[key][1]
     index = four[column].astype(str).str.extract(r"(\d+)$")[0].astype(int)
@@ -355,7 +330,6 @@ PER_STREAM_SPEC = data.Workload("per_stream", "", "", ("stream0", "stream1", "st
 
 
 def build_paper(results):
-    """Bộ hình chính, đánh số theo thứ tự đọc trong paper."""
     out = OUT / "paper"
     if out.exists():
         for old in out.glob("*.*"):
@@ -406,7 +380,6 @@ def build_supplementary(results):
     out = OUT / "paper" / "supplementary"
     out.mkdir(parents=True, exist_ok=True)
 
-    # (2b) Heatmap độ trễ W1, W3, W4.
     rows, frames = [], []
     for key, tag in (("w1", "W1"), ("w3", "W3"), ("w4", "W4")):
         latency = results[key][0].assign(workload=tag)
@@ -423,7 +396,6 @@ def build_supplementary(results):
             ax.axhline(boundary - 0.5, color=style.INK, linewidth=0.8)
     save_fig(fig, out / "fig_latency_heatmap")
 
-    # (3a) CDF độ trễ phím: W3 một stream và W4 MIX.
     w3_units, w4_units = results["w3"][3], results["w4"][3]
     both = pd.concat([w3_units[w3_units["scenario"] == "W3-I1"],
                       w4_units[w4_units["scenario"] == "W4-MIX"]], ignore_index=True)
@@ -433,14 +405,12 @@ def build_supplementary(results):
     cdf_table = ordered(data.summary_table(both))
     save_csv(cdf_table, out / "fig_keystroke_cdf")
 
-    # (4a) W2: thời gian hoàn tất, ba thống kê.
     w2 = results["w2"][0]
     save_csv(w2, out / "fig_w2_completion")
     for stat in STATS:
         save_fig(charts.bars_by_profile(w2, data.WORKLOADS["w2"], stat, YLABEL["w2"]),
                  out / f"fig_w2_completion_{stat}")
 
-    # (5a + 6a) Heatmap hoàn thành và đầy đủ, mọi workload.
     labels, completion_grid, completeness_grid, groups, tags = [], [], [], [], []
     rel_rows = []
     for key, tag in (("w1", "W1"), ("w2", "W2"), ("w3", "W3"), ("w4", "W4")):
@@ -460,7 +430,6 @@ def build_supplementary(results):
     save_fig(reliability_heatmap(labels, completion_grid, completeness_grid, groups[1:]),
              out / "fig_reliability_heatmap")
 
-    # (7a) SSH3 so với SSH.
     changes, row_specs = [], []
     for key, tag in (("w1", "W1"), ("w2", "W2"), ("w3", "W3"), ("w4", "W4")):
         spec = data.WORKLOADS[key]
@@ -485,15 +454,15 @@ def main() -> int:
     results = {key: build_workload(key) for key in data.WORKLOADS}
     build_paper(results)
     build_supplementary(results)
-    import burst  # hình burst W2 ghi thêm fig9–fig11 vào paper/, nên chạy sau build_paper
+    import burst
     burst.main()
-    import testbeds  # fig12–fig15: W1–W4 trên ba cặp thiết bị
+    import testbeds
     testbeds.main()
-    import agent  # fig16–fig22: kịch bản AI_Agent_terminal
+    import agent
     agent.main()
-    import matrix  # fig25: ma trận độ trễ mọi stream × kịch bản × thiết bị
+    import matrix
     matrix.main()
-    import fairness  # fig23–fig24: stream nhanh nhất / chậm nhất trong cùng vòng
+    import fairness
     fairness.main()
     print(f"đã ghi {len(WRITTEN)} tệp vào {OUT}")
     return 0

@@ -1,3 +1,5 @@
+# Hằng số W1: năm lệnh đo và schema CSV.
+
 COMMANDS = (
     "ls -1 /usr/bin | head -n 30",
     "df -h /",

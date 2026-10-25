@@ -1,12 +1,6 @@
 #!/usr/bin/env python3
-"""Tổng hợp kết quả E1–E5 thành các bảng CSV trong analysis/tables/.
+# Tổng hợp kết quả E1–E5 thành các bảng CSV trong analysis/tables/.
 
-    python3 analysis/summarize.py            # đọc results/, ghi analysis/tables/*.csv
-
-Chỉ đọc dữ liệu; không sửa gì trong results/. qlog được phân tích bằng chính các hàm của
-w2-mux-tt/tools/analyze_qlog_streams.py (import, không sửa) để số liệu cùng định nghĩa với
-các bảng qlog đã có.
-"""
 from __future__ import annotations
 
 import csv
@@ -72,7 +66,6 @@ def describe(values: list[float]) -> dict:
     }
 
 
-# ---------------------------------------------------------------- nstat (mọi ô) -------
 NSTAT_KEYS = [
     "TcpRetransSegs", "TcpOutSegs", "TcpExtTCPTimeouts", "TcpExtTCPLossProbes",
     "TcpExtTCPLossProbeRecovery", "TcpExtTCPSpuriousRTOs", "TcpExtTCPDSACKRecv",
@@ -116,13 +109,12 @@ def nstat_deltas() -> list[dict]:
     return rows
 
 
-# ---------------------------------------------------------------- qlog ----------------
 def qlog_rows(cell: Path) -> list[dict]:
     rows = []
     for side in ("server", "client"):
         qdir = cell / "qlog" / side
         if not qdir.exists():
-            qdir = cell / side                 # bố cục của E0a: <ô>/{server,client}/
+            qdir = cell / side
         for f in sorted(qdir.glob("*.sqlog")):
             events = aqs.read_events(f)
             direction = "packet_sent" if side == "server" else "packet_received"
@@ -141,7 +133,6 @@ def qlog_rows(cell: Path) -> list[dict]:
     return rows
 
 
-# ---------------------------------------------------------------- E1 ------------------
 def e1() -> None:
     lat, cmp_rows, q = [], [], []
     for arm_dir in sorted((RES / "E1_loss_only_no_jitter").glob("*")):
@@ -170,7 +161,6 @@ def e1() -> None:
     write("E1_qlog_loss_recovery.csv", q)
 
 
-# ---------------------------------------------------------------- E2 ------------------
 SS_FIELDS = {
     "cwnd": r"\bcwnd:(\d+)", "ssthresh": r"\bssthresh:(\d+)", "rto": r"\brto:([\d.]+)",
     "backoff": r"\bbackoff:(\d+)", "reordering": r"\breordering:(\d+)",
@@ -181,7 +171,6 @@ SS_FIELDS = {
 
 
 def parse_ss(path: Path) -> dict[str, list[tuple[float, dict]]]:
-    """Trả về {peer: [(t, fields)]} cho các kết nối tới cổng 22 của server."""
     conns: dict[str, list] = defaultdict(list)
     t = 0.0
     with gzip.open(path, "rt", errors="replace") as fh:
@@ -190,7 +179,6 @@ def parse_ss(path: Path) -> dict[str, list[tuple[float, dict]]]:
                 t = float(line.split()[1])
                 continue
             parts = line.split()
-            # Lọc theo state nên ss bỏ cột State: Recv-Q Send-Q Local Peer ...
             if len(parts) < 4 or ":" not in parts[3]:
                 continue
             peer = parts[3]
@@ -203,7 +191,6 @@ def parse_ss(path: Path) -> dict[str, list[tuple[float, dict]]]:
 
 
 def rto_episodes(samples: list) -> list[tuple[float, float]]:
-    """(thời điểm, giá trị rto ms) của mỗi sự kiện RTO suy ra từ chuỗi mẫu ss của một kết nối."""
     out, prev_bo, prev_cw = [], 0, None
     for t, s in samples:
         b, c = s["backoff"] or 0, s["cwnd"]
@@ -227,7 +214,6 @@ def e2() -> None:
             col = lambda k: [s[k] for _, s in samples if s[k] is not None]
             cw, rto, bo = col("cwnd"), col("rto"), col("backoff")
             reord = col("reordering")
-            # Một sự kiện RTO: backoff tăng từ 0, hoặc cwnd rơi về 1 từ giá trị > 1.
             rto_events, prev_bo, prev_cw = 0, 0, None
             for _, s in samples:
                 b, c = s["backoff"] or 0, s["cwnd"]
@@ -275,7 +261,6 @@ def e2() -> None:
     write("E2_ssh_tcp_info_summary.csv", summary)
 
 
-# ---------------------------------------------------------------- E3 ------------------
 def parse_proc_stat(path: Path) -> list[tuple[float, dict]]:
     out, t, cur = [], None, {}
     for line in path.read_text().splitlines():
@@ -285,7 +270,7 @@ def parse_proc_stat(path: Path) -> list[tuple[float, dict]]:
             t, cur = float(line.split()[1]), {}
         elif line.startswith("cpu"):
             p = line.split()
-            cur[p[0]] = [int(x) for x in p[1:9]]   # user nice system idle iowait irq softirq steal
+            cur[p[0]] = [int(x) for x in p[1:9]]
     if t is not None:
         out.append((t, cur))
     return out
@@ -346,7 +331,6 @@ def e3() -> None:
     write("E3_latency_reference.csv", lat)
 
 
-# ---------------------------------------------------------------- E4 ------------------
 def e4() -> None:
     rows, q = [], []
     deltas = {(r["cell"], r["host"]): r for r in nstat_deltas()}
@@ -378,9 +362,7 @@ def e4() -> None:
     write("E4_qlog_loss_recovery.csv", q)
 
 
-# ---------------------------------------------------------------- E5 ------------------
 def read_pcap(path: Path):
-    """Đọc pcap (Ethernet/IPv4/TCP, snaplen nhỏ). Trả về (t, src, sport, dst, dport, seq, payload_len, flags)."""
     data = path.read_bytes()
     magic = struct.unpack("<I", data[:4])[0]
     endian, nano = ("<", magic == 0xA1B23C4D) if magic in (0xA1B2C3D4, 0xA1B23C4D) else (">", False)
@@ -410,11 +392,10 @@ def e5() -> None:
     for cell in cells_:
         f = cell / "pcap" / "client_ssh.pcap"
         if not f.exists():
-            f = cell / "ssh_client.pcap"          # bố cục của E0c
+            f = cell / "ssh_client.pcap"
         exp = cell.parts[len(RES.parts)]
         if not f.exists():
             continue
-        # Kết nối chở phiên editor = kết nối có nhiều dữ liệu server->client nhất.
         per_conn = defaultdict(list)
         for p in read_pcap(f):
             t, src, sport, dst, dport, seq, plen, flags = p
@@ -457,11 +438,7 @@ def e5() -> None:
     write("E5_echo_summary.csv", summary)
 
 
-# ---------------------------------------------------------------- E4b -----------------
 def measured_connections(cell: Path) -> dict[str, list]:
-    """Các kết nối SSH được đo: chỉ kết nối từ IP client của ô, lấy N kết nối sống lâu nhất
-    (N = số trial). Mỗi trial dùng một ControlMaster riêng, sống suốt trial; các phiên chuẩn bị
-    của harness thì ngắn, còn phiên từ máy khác (vd. qua Tailscale) bị loại theo IP."""
     f = cell / "tcpinfo" / "ss_tin_server.txt.gz"
     if not f.exists():
         return {}
@@ -540,9 +517,7 @@ def e4b() -> None:
     write("E4b_timer_comparison.csv", cmp_rows)
 
 
-# ---------------------------------------------------------------- E5b -----------------
 def clock_offset_ns(cell: Path) -> int | None:
-    """realtime - monotonic của client, trung bình hai mốc trước/sau ô."""
     offs = []
     for tag in ("before", "after"):
         f = cell / "snapshots" / f"{tag}_client.txt"
@@ -563,10 +538,8 @@ def e5b() -> None:
         if off is None or not (cell / "pcap" / "client_ssh.pcap").exists():
             continue
         conns = measured_connections(cell)
-        # chuỗi retrans tích luỹ (thời điểm, giá trị) cho từng kết nối được đo
         retrans = {peer: [(t, s["retrans_total"] or 0) for t, s in smp] for peer, smp in conns.items()}
         spans = {peer: (smp[0][0], smp[-1][0]) for peer, smp in conns.items()}
-        # segment dữ liệu server->client trong pcap client, theo cổng client
         segs = defaultdict(list)
         for t, src, sport, dst, dport, seq, plen, flags in read_pcap(cell / "pcap" / "client_ssh.pcap"):
             if sport == 22 and plen > 0:
@@ -608,9 +581,7 @@ def e5b() -> None:
     write("E5b_echo_loss_by_editor.csv", summary)
 
 
-# ---------------------------------------------------------------- E0a / E0b --------------
 def e0a() -> None:
-    """qlog W2 đầy đủ (08–11/10): mỗi trace một dòng, và tổng hợp theo kịch bản × profile."""
     rows, summary = [], []
     for sc_dir in sorted((RES / "E0a_qlog_W2_full").glob("W2-S*")):
         for prof in ("low", "medium", "high"):
@@ -633,7 +604,6 @@ def e0a() -> None:
 
 
 def e0b() -> None:
-    """CPU tổng (08/10): jiffies bận ở hai đầu và CPU tiến trình client, chia theo số lần truyền."""
     base = RES / "E0b_cpu_total_low" / "W2-S1"
     rows = []
     def busy(path, host):
@@ -667,7 +637,7 @@ def main() -> int:
     for fn in (e0a, e0b, e1, e2, e3, e4, e5, e4b, e5b):
         try:
             fn()
-        except Exception as exc:          # một thí nghiệm lỗi không chặn các thí nghiệm khác
+        except Exception as exc:
             print(f"  {fn.__name__}: LỖI {exc!r}", file=sys.stderr)
     return 0
 

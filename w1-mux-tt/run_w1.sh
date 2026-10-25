@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Chạy toàn bộ W1 theo config.env và ghi log cạnh thư mục kết quả.
+
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -11,7 +13,6 @@ if [[ ! -f "$CONFIG" ]]; then
   exit 2
 fi
 
-# Đọc cấu hình nhưng giữ các giá trị môi trường đã truyền vào.
 while IFS= read -r line || [[ -n "$line" ]]; do
   [[ -z "$line" || "$line" == \#* || "$line" != *=* ]] && continue
   key="${line%%=*}"
@@ -47,7 +48,6 @@ if [[ ",${PROTOCOLS}," == *,ssh3,* ]]; then
   fi
 fi
 
-# Chạy trực tiếp nên không triển khai chương trình phụ lên máy đích.
 PYTHONPATH="$REPO_DIR${PYTHONPATH:+:$PYTHONPATH}" \
   "$PYTHON_COMMAND" src/run_w1.py "$CONFIG"
 "$PYTHON_COMMAND" tools/analyze_w1.py "$RESULT_PATH"

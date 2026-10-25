@@ -11,9 +11,9 @@ from pathlib import Path
 REPO_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_DIR))
 
-import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.pyplot as plt
 
-from harness.plotting import (  # noqa: E402
+from harness.plotting import (
     DOUBLE_COLUMN,
     Series,
     clear_figures,
@@ -25,7 +25,7 @@ from harness.plotting import (  # noqa: E402
     use_paper_style,
     value_or_none,
 )
-from stream_mux.capability import (  # noqa: E402
+from stream_mux.capability import (
     label as protocol_label, supports_stream_count,
 )
 
@@ -73,24 +73,12 @@ def plot_metric(lookup, output_dir, column, title, ylabel, stem):
     save_figure(figure, output_dir, stem)
 
 
-# Tỷ lệ hoàn thành lệnh và tỷ lệ đầy đủ output, cùng một trục 0–100 %.
-#
-# Bốn phép đo đi từ lỏng tới chặt: "kế hoạch" tính trên toàn bộ lệnh dự kiến,
-# "đã gửi" chỉ tính những lệnh thực sự được gửi đi, "Stream hoàn thành" là vai
-# trò chạy trọn vẹn, và "Output đủ" là phần lệnh có output xác thực được và
-# khớp nội dung mong đợi.
 RELIABILITY_MEASURES = (
     ("command_completion_rate_pct", "Kế hoạch"),
     ("attempted_completion_rate_pct", "Đã gửi"),
     ("stream_completion_rate_pct", "Stream"),
     ("output_completeness_pct", "Output đủ"),
 )
-
-
-
-
-# Cùng bốn phép đo nhưng tách theo từng stream: một stream hỏng lẻ bị trung
-# bình của kịch bản che mất, mà đó lại là thứ cần thấy khi so multiplexing.
 
 
 SCENARIO_TITLES = {
@@ -100,7 +88,6 @@ SCENARIO_TITLES = {
 }
 
 
-# Nhãn trục: Mosh là một terminal session, không phải stream truyền tải.
 def role_label(protocol: str, role: str) -> str:
     if protocol == "mosh":
         return "Terminal"
@@ -110,11 +97,9 @@ def role_label(protocol: str, role: str) -> str:
 
 
 def plot_per_stream(streams, output_dir, column, title, ylabel, stem):
-    """Giữ nguyên chi tiết từng stream mà stream_summary.csv đã thống kê."""
     lookup = {
         (row["protocol"], row["scenario"], row["stream_role"]): row
         for row in streams
-        # Giao thức không hỗ trợ đa stream chỉ được vẽ ở kịch bản một workload.
         if supports_stream_count(row["protocol"], SCENARIO_STREAMS[row["scenario"]])
     }
     dropped = sorted({
@@ -169,16 +154,6 @@ def main() -> int:
             f"W1 — độ trễ theo từng stream, {metric.upper()}{suffix}",
             "Độ trễ (ms)", f"figure_4_per_stream_latency_{metric}",
         )
-    # Hình tỷ lệ hoàn thành và đầy đủ output đã chuyển sang
-    # `tools/plot_reliability.py`.
-    #
-    # Lý do: dữ liệu độ tin cậy có trung vị 100,00 % ở gần như mọi ô, nên cột
-    # vẽ từ 0 đến 100 làm mọi cột trông y hệt nhau và giấu mất đúng chỗ hỏng.
-    # Bộ vẽ mới dùng ma trận nhiệt tô theo mức THIẾU HỤT so với 100 %, in số
-    # trong ô, và gộp cả ba mức mạng vào MỘT hình — việc hàm ở đây không làm
-    # được vì nó chỉ nhìn thấy một thư mục results.
-    #
-    #   python3 tools/plot_reliability.py w1 <thư-mục-chứa-low/medium/high>
 
     print(f"Đã lưu hình W1 vào {args.output_dir}")
     return 0

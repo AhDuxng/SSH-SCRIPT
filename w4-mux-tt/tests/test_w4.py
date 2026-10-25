@@ -1,3 +1,5 @@
+# Kiểm thử W4: payload, lịch chạy và ngữ nghĩa trial.
+
 from __future__ import annotations
 
 import hashlib
@@ -41,7 +43,6 @@ class W4Tests(unittest.TestCase):
         self.assertEqual(roles_for("W4-MIX"), ["interactive_0", "command_0", "output_0"])
 
     def test_matrix_covers_only_multiplexing_protocols(self):
-        """W4 cần workload nền chạy song song nên chỉ đánh giá SSH và SSH3."""
         scenarios = [
             Scenario(name, len(roles_for(name)), measures_multiplexing=False)
             for name in ("W4-CMD", "W4-OUTPUT", "W4-MIX")

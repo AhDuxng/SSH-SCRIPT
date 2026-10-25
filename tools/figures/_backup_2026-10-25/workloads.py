@@ -1,26 +1,5 @@
 #!/usr/bin/env python3
-"""Hình theo workload: kịch bản × thiết bị × stream, tất cả bằng mean.
-
-    python3 tools/figures/workloads.py
-
-Mỗi workload một bộ hình, mỗi cặp thiết bị một hình (W4 có hai bộ: phím và tải
-nền). Trong một hình, mỗi điều kiện mạng là một hàng, trục x là TỪNG STREAM của
-từng kịch bản, màu/gạch/chú
-giải theo `style.py`. Thanh sai số: khoảng tin cậy 95 % bootstrap theo trial
-(script) hoặc theo phiên (AI agent).
-
-Nguồn dữ liệu:
-    Pi → Pi      w*-mux-tt/pi_runs/{low,medium,high}
-    Pi → PC      w*-mux-tt/pi_runs_LAN/{low,medium,high}
-    Pi → cloud server     w*-mux-tt/pi_runs_server (không giả lập mạng)
-    AI agent     AI_Agent_terminal/results/{low,medium,high}  (PC → Pi)
-
-Quy tắc mẫu giống harness: W2 bỏ lượt truyền thiếu nội dung, W3/W4 tính cả phím
-kẹt, tải nền W4 chỉ tính thao tác hoàn tất. W1 một stream của AI agent chạy
-client gốc nên chỉ có thời gian cả tool call (gồm dựng phiên); cột đó có dấu †.
-
-Ghi `figures/wN-fig/` (pdf, png và csv đúng các số đã vẽ).
-"""
+# Hình theo workload: kịch bản × thiết bị × stream, tất cả bằng mean.
 
 from __future__ import annotations
 
@@ -37,12 +16,12 @@ from matplotlib.transforms import blended_transform_factory, offset_copy
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import agent  # noqa: E402
-import charts  # noqa: E402
-import data  # noqa: E402
-import style  # noqa: E402
-import testbeds  # noqa: E402
-from style import PROFILE_LABELS  # noqa: E402
+import agent
+import charts
+import data
+import style
+import testbeds
+from style import PROFILE_LABELS
 
 OUT = data.REPO / "figures"
 WRITTEN: list[str] = []
@@ -67,7 +46,6 @@ YLABEL = {"w1": "Command latency (ms)", "w2": "Output latency (ms)",
           "w3": "Keystroke latency (ms)", "w4": "Keystroke latency (ms)",
           "w4bg": "Operation time (ms)"}
 TOOL_CALL_MARK = "†"
-# Tiêu đề hàng ghi cả mức mất gói của profile (Bảng network profiles trong bài).
 CONDITION_TITLES = {**PROFILE_LABELS, "low": "Low (0% loss)", "medium": "Medium (1.5% loss)",
                     "high": "High (3% loss)", "4kb": "Token-bucket burst 4 KB",
                     "8kb": "Token-bucket burst 8 KB", "16kb": "Token-bucket burst 16 KB"}
@@ -75,7 +53,6 @@ CONDITION_TITLES = {**PROFILE_LABELS, "low": "Low (0% loss)", "medium": "Medium 
 
 @dataclass(frozen=True)
 class Axis:
-    """Trục x hai tầng: nhãn từng cột (tầng trên) và nhóm kịch bản (tầng dưới)."""
     spec: data.Workload
     groups: tuple[tuple[str, int, int], ...] = ()
     show_ticks: bool = True
@@ -87,13 +64,10 @@ def multi_stream_axis(workload: str) -> Axis:
     ticks = ["Stream 1"] + [f"Stream {i + 1}" for i in range(2)] + \
         [f"Stream {i + 1}" for i in range(4)]
     spec = data.Workload(f"{workload}_streams", "", "", tuple(keys), tuple(ticks), "unit")
-    # Không ghi nhãn từng stream: vị trí cột trong nhóm đã cho biết stream nào.
     return Axis(spec, (("1 stream", 0, 0), ("2 streams", 1, 2), ("4 streams", 3, 6)),
                 show_ticks=False)
 
 
-# W4: mỗi kịch bản là một nhóm, mỗi cột là một stream của kết nối đó. Stream gõ phím
-# đo độ trễ phím; stream tải nền đo thời gian một thao tác (lệnh hoặc `cat` 1 MiB).
 W4_STREAMS = Axis(
     data.Workload("w4_streams", "", "",
                   ("W4-CMD#interactive", "W4-CMD#command",
@@ -117,7 +91,6 @@ def stream_number(series: pd.Series) -> pd.Series:
 
 
 def frames(workload: str) -> pd.DataFrame:
-    """Mọi đơn vị đo của một workload trên bốn hàng thiết bị, cột `category` = kịch bản#stream."""
     script = testbeds.units(workload)
     script["cluster"] = script["trial_id"]
     native = agent.native_units(workload).rename(columns={"profile": "condition"})
@@ -134,7 +107,6 @@ def frames(workload: str) -> pd.DataFrame:
 
 
 def _with_stratum(frame: pd.DataFrame) -> pd.DataFrame:
-    """Cột `stratum` = editor (W3/W4) để bootstrap lấy lại mẫu riêng trong từng editor."""
     if "editor" in frame.columns:
         frame["stratum"] = frame["editor"].fillna("").astype(str)
     else:
@@ -142,12 +114,6 @@ def _with_stratum(frame: pd.DataFrame) -> pd.DataFrame:
     return frame
 
 
-# W1 của AI agent: kịch bản 1 stream chạy client gốc nên không có độ trễ lệnh như
-# 2/4 stream. Để cùng một metric, hình agent W1 dùng THỜI GIAN TOOL CALL, tách theo
-# stream: t_tool − (lúc stream cuối xong − lúc stream này xong), tức cả tool call
-# trừ phần stream này chỉ đứng chờ stream khác. Với 1 stream nó đúng bằng t_tool.
-# Mốc kết thúc từng stream (w1_streams.end_mono_ns) và mốc tool call (calls.start_ns,
-# end_ns) cùng CLOCK_MONOTONIC trên PC; mọi mốc stream đều nằm trong khoảng tool call.
 def w1_agent_tool_calls() -> pd.DataFrame:
     calls = agent.ok_calls("w1")
     single = calls[calls["scenario"] == "W1-S1"]
@@ -165,13 +131,6 @@ def w1_agent_tool_calls() -> pd.DataFrame:
 
 
 def w2_agent_tool_calls() -> pd.DataFrame:
-    """Full tool-call time minus the wait for the last output stream.
-
-    W2 exports last_byte_time_ns on the wall clock, whereas calls.csv uses
-    CLOCK_MONOTONIC. Only differences between W2 stream endpoints are used;
-    absolute timestamps from these two clocks must never be subtracted.
-    Keep completed, content-verified transfers, as for native W2 latency.
-    """
     keys = ["profile", "session_tag", "call_no"]
     calls = agent.ok_calls("w2")
     streams = agent.read("w2", "w2_transfers.csv")
@@ -192,7 +151,6 @@ def w2_agent_tool_calls() -> pd.DataFrame:
 
 
 def plot_frames(workload: str) -> pd.DataFrame:
-    """Figure metrics: native script latency and W1/W2 agent tool-call time."""
     units = frames(workload)
     if workload in ("w1", "w2"):
         tool_calls = w1_agent_tool_calls if workload == "w1" else w2_agent_tool_calls
@@ -234,14 +192,12 @@ def mean_table(units: pd.DataFrame) -> pd.DataFrame:
 
 
 def _group_axis(ax, groups, labels=True, show_ticks=True):
-    """Vạch ngăn giữa các nhóm; dưới trục là ngoặc mảnh và tên nhóm."""
     for _, first, _ in groups[1:]:
         ax.axvline(first - 0.5, color="#b0b0b0", linewidth=0.6, zorder=1)
     if not show_ticks:
         ax.tick_params(axis="x", which="both", length=0, labelbottom=False)
     if not labels:
         return
-    # Vị trí ngoặc tính theo cỡ chữ của nhãn cột để không cắt qua nhãn khi chữ to.
     label_h = style.TEXT_SIZE * 1.25 if show_ticks else 0.0
     under = 4 + label_h + 3
     base = blended_transform_factory(ax.transData, ax.transAxes)
@@ -265,7 +221,6 @@ def _group_axis(ax, groups, labels=True, show_ticks=True):
 
 def draw_rows(axes, table: pd.DataFrame, axis: Axis, ylabel: str, row: Row, marked=(),
               titles=True, ylabel_rows=None, headroom=1.45):
-    """Vẽ các hàng điều kiện mạng của một cặp thiết bị lên `axes` có sẵn."""
     spec = axis.spec
     protocols = [p for p in data.PROTOCOLS if p in set(table["protocol"])]
     every = {(r.protocol, r.category): None for r in table.itertuples()}
@@ -305,10 +260,8 @@ def draw_rows(axes, table: pd.DataFrame, axis: Axis, ylabel: str, row: Row, mark
 
 
 def figure(table: pd.DataFrame, axis: Axis, ylabel: str, row: Row, marked=()):
-    """Một cặp thiết bị: mỗi điều kiện mạng một hàng rộng hết trang, trục y chung."""
     rows = len(row.conditions)
     extra = (0.42 if axis.show_ticks else 0.16) if axis.groups else 0.0
-    # Cùng bề rộng cho mọi workload: trong bài, mỗi panel (a)-(d) chiếm nửa trang.
     width = style.DOUBLE_COLUMN
     fig, axes = plt.subplots(rows, 1, figsize=(width,
                                                (1.95 + extra) * rows + 0.5), squeeze=False)
@@ -334,7 +287,6 @@ FILE_KEYS = {"pi-pi": "pi_to_pi_lan", "pi-pc-lan": "pi_to_pc_lan", "pi-aws": "pi
 
 
 def save_all(table, axis, ylabel, folder, name, marked=(), rows=ROWS):
-    """Một CSV cho cả workload, một hình cho mỗi cặp thiết bị."""
     stem = OUT / folder / name
     save(table, None, stem)
     for row in rows:
@@ -348,8 +300,6 @@ def main() -> int:
         units = frames(workload)
         rows = ROWS
         if workload == "w1":
-            # W1-S1 của agent chạy client gốc, không có độ trễ lệnh: hàng agent dùng
-            # thời gian tool call (bên dưới).
             units = units[units["testbed"] != "agent"]
             rows = tuple(r for r in ROWS if r.key != "agent")
         table = mean_table(units)

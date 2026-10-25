@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
+# Xác minh mỗi trial W2 dùng đúng một connection SSH3 với đủ QUIC stream.
+
 import csv
 import sys
 from collections import defaultdict
 from pathlib import Path
 
 
-# Đọc toàn bộ dòng từ một tệp CSV.
 def load(path):
     with path.open(newline="", encoding="utf-8") as handle:
         return list(csv.DictReader(handle))
 
 
-# Xác minh socket, conversation và StreamID của SSH3.
 def verify(result_dir: Path):
     audits = [
         row for row in load(result_dir / "stream_audit.csv")

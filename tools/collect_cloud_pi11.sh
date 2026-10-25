@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Chạy TRÊN MAC: tiến độ lần chạy lại đường cloud từ Pi 100.72.249.11 (23/10/2026) và kéo về
-# cloud_rerun_pi11_20261023/ CHỈ phần đã xong trọn (main/wN khi log có "XONG main/wN"; v2 khi xong cả phần).
-#   SSHPW=<mật khẩu Pi> bash tools/collect_cloud_pi11.sh
+# Chạy trên Mac: theo dõi và kéo về lần chạy lại đường cloud từ Pi 100.72.249.11 (23/10/2026).
+
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; DST="$ROOT/cloud_rerun_pi11_20261023"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT

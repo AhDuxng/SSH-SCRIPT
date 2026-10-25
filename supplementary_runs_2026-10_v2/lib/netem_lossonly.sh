@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# E1: cùng tbf với set_network.sh (rate 40mbit, burst 16kb, latency 400ms) và cùng netem
-# limit 1000 + delay 20ms, nhưng KHÔNG có jitter: chỉ còn mất gói 1.5%.
-# set_network.sh không bị sửa; script này đặt thẳng bằng tc.
-#   bash netem_lossonly.sh <iface> apply|clear
+# E1: đặt tbf giống set_network.sh và netem chỉ có loss.
+
 set -euo pipefail
 export PATH="$PATH:/usr/sbin:/sbin"
 IFACE="${1:?iface}"

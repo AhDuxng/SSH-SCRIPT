@@ -1,9 +1,4 @@
-"""Kiểm tra các bất biến của khung thí nghiệm.
-
-Những kiểm tra ở đây bảo vệ các quyết định về phương pháp, không phải chi tiết
-cài đặt: giao thức nào được chạy kịch bản nào, số trial toàn cục, và việc thống
-kê không lặng lẽ làm sai lệch phân bố độ trễ.
-"""
+# Kiểm tra các bất biến của khung thí nghiệm.
 
 from __future__ import annotations
 
@@ -52,7 +47,6 @@ class ExperimentMatrixTests(unittest.TestCase):
         self.assertTrue(all(item.reason for item in matrix.skipped))
 
     def test_interference_scenarios_keep_every_protocol(self):
-        """Kịch bản đo can nhiễu giữ mọi giao thức; khác biệt nằm ở stream_count."""
         scenarios = [Scenario("MIX", 3, measures_multiplexing=False)]
         matrix = build_matrix(ALL_PROTOCOLS, scenarios)
         self.assertEqual(len(matrix), 3)
@@ -68,7 +62,6 @@ class ExperimentMatrixTests(unittest.TestCase):
 
     def test_editor_dimension_multiplies_only_valid_cells(self):
         matrix = build_matrix(ALL_PROTOCOLS, MULTIPLEXING, editors=("vim", "nano"))
-        # (ssh + ssh3) × 3 kịch bản × 2 editor, cộng mosh × 1 kịch bản × 2 editor.
         self.assertEqual(len(matrix), 2 * 3 * 2 + 1 * 1 * 2)
 
     def test_rendered_matrix_marks_excluded_cells(self):
@@ -140,7 +133,6 @@ class StatisticsTests(unittest.TestCase):
         self.assertAlmostEqual(percentile([10, 20], 0.95), 19.5)
 
     def test_empty_sample_yields_blank_not_zero(self):
-        """Ô trống và 0 mang ý nghĩa khác nhau trong bảng kết quả."""
         self.assertEqual(percentile([], 0.95), "")
         self.assertEqual(summarize_latency([]).median_ms, "")
         self.assertEqual(rate_pct(0, 0), "")
@@ -240,21 +232,18 @@ class EnvironmentOverrideTests(unittest.TestCase):
         self.addCleanup(os.unlink, handle.name)
         return handle.name
 
-    # Khoá vắng mặt trong config.env vẫn phải ghi đè được từ môi trường.
     def test_absent_key_overridable_from_environment(self):
         path = self._config("PROTOCOLS=ssh,ssh3\n")
         with mock.patch.dict(os.environ, {"TRIALS_PER_COMBINATION": "1"}):
             settings = load_settings(path)
         self.assertEqual(settings.integer("TRIALS_PER_COMBINATION", 5), 1)
 
-    # Khoá có trong tệp thì môi trường vẫn thắng.
     def test_present_key_overridden_by_environment(self):
         path = self._config("TRIALS_PER_COMBINATION=9\n")
         with mock.patch.dict(os.environ, {"TRIALS_PER_COMBINATION": "2"}):
             settings = load_settings(path)
         self.assertEqual(settings.integer("TRIALS_PER_COMBINATION", 5), 2)
 
-    # Không có biến môi trường thì mặc định TRIALS=5 vẫn được dùng.
     def test_default_trials_when_unset(self):
         path = self._config("PROTOCOLS=ssh\n")
         with mock.patch.dict(os.environ, {}, clear=True):

@@ -1,4 +1,4 @@
-"""Ghi lại bằng chứng về binary thực sự được dùng cho một lần chạy."""
+# Ghi lại bằng chứng về binary thực sự được dùng cho một lần chạy.
 
 from __future__ import annotations
 
@@ -10,8 +10,6 @@ from pathlib import Path
 from stream_mux.connection.common import ssh_base
 
 
-# Đọc thuật toán congestion control từ metadata module của binary; đường dẫn
-# replace tới cây nguồn đã vá nằm lại trong đó nên không cần Go.
 def binary_congestion(path: Path) -> str:
     try:
         data = Path(path).read_bytes()
@@ -24,7 +22,6 @@ def binary_congestion(path: Path) -> str:
     return "unknown"
 
 
-# Tính SHA-256 của một tệp theo từng khối.
 def file_sha256(path: Path) -> str:
     digest = hashlib.sha256()
     try:
@@ -36,7 +33,6 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-# Mô tả binary SSH3 phía client.
 def local_ssh3_binary(cfg: dict, project_dir: Path) -> dict:
     raw = cfg.get("SSH3_MUX_BIN", "../stream_mux/bin/ssh3-mux-stdio")
     path = Path(raw) if os.path.isabs(raw) else (project_dir / raw)
@@ -61,14 +57,11 @@ def local_ssh3_binary(cfg: dict, project_dir: Path) -> dict:
     return record
 
 
-# Script dò binary ssh3-server đang phục vụ trên máy đích.
 REMOTE_SERVER_PROBE = "\n".join([
     'pid=$(pgrep -x ssh3-server 2>/dev/null | head -1)',
     '[ -z "$pid" ] && pid=$(pgrep -f "[s]sh3-server" 2>/dev/null | head -1)',
     'if [ -z "$pid" ]; then echo "state=stopped"; else',
     '  echo "state=running"',
-    # /proc/<pid>/exe chỉ đọc được nếu tiến trình cùng chủ sở hữu; server
-    # thường chạy dưới systemd nên phải lần lượt thử nhiều nguồn.
     '  exe=$(readlink -f /proc/$pid/exe 2>/dev/null || true)',
     '  if [ -z "$exe" ] || [ ! -r "$exe" ]; then',
     '    exe=$(ps -p "$pid" -o args= 2>/dev/null | awk "{print \\$1}")',
@@ -96,7 +89,6 @@ REMOTE_SERVER_PROBE = "\n".join([
 ])
 
 
-# Hỏi máy đích xem nó đang phục vụ binary SSH3 nào.
 def remote_ssh3_binary(cfg: dict, timeout: float = 20.0) -> dict:
     target = f"{cfg['SERVER_USER']}@{cfg['SERVER_HOST']}"
     try:
@@ -127,9 +119,7 @@ def remote_ssh3_binary(cfg: dict, timeout: float = 20.0) -> dict:
     return record
 
 
-# Gom toàn bộ bằng chứng về transport dùng cho một lần chạy.
 def collect(cfg: dict, protocols, project_dir: Path) -> dict:
-    """Không bao giờ ném lỗi: thiếu bằng chứng không được làm hỏng phép đo."""
     record: dict = {}
     try:
         if "ssh3" in protocols:

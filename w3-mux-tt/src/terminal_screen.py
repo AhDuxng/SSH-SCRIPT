@@ -1,4 +1,4 @@
-"""Parser VT100/xterm tối giản dùng để xác nhận ký tự tại vị trí con trỏ."""
+# Parser VT100/xterm tối giản dùng để xác nhận ký tự tại vị trí con trỏ.
 
 from __future__ import annotations
 

@@ -1,17 +1,5 @@
 #!/usr/bin/env python3
-"""So sánh W1–W4 trên ba cặp thiết bị trong cùng một hình.
-
-    python3 tools/figures/testbeds.py
-
-Ba bộ dữ liệu (client → server):
-    pi_runs         Raspberry Pi → Raspberry Pi, LAN có dây, netem low/medium/high
-    pi_runs_LAN     Raspberry Pi → PC, LAN có dây, netem low/medium/high
-    pi_runs_server  Raspberry Pi → cloud server, Internet, không giả lập mạng
-
-Mỗi hình: một hàng cho mỗi kịch bản, một cột cho mỗi cặp thiết bị; mỗi cột có
-trục y riêng vì độ trễ LAN và Internet khác nhau cả bậc. Ghi vào
-`figures/testbeds/`, hình mean của W1–W4 chép sang `figures/paper/` (fig12–fig15).
-"""
+# So sánh W1–W4 trên ba cặp thiết bị trong cùng một hình.
 
 from __future__ import annotations
 
@@ -27,10 +15,10 @@ from matplotlib.colors import Normalize, TwoSlopeNorm
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import charts  # noqa: E402
-import data  # noqa: E402
-import style  # noqa: E402
-from style import PROFILE_SHORT, STAT_LABELS  # noqa: E402
+import charts
+import data
+import style
+from style import PROFILE_SHORT, STAT_LABELS
 
 OUT = data.REPO / "figures" / "testbeds"
 PAPER = data.REPO / "figures" / "paper"
@@ -82,7 +70,6 @@ def read(workload: str, name: str) -> pd.DataFrame:
 
 
 def units(workload: str) -> pd.DataFrame:
-    """Cùng quy tắc với data.units(): W2 bỏ lượt partial, W3/W4 tính cả phím kẹt."""
     spec = data.WORKLOADS[workload]
     frame = read(workload, spec.units_file)
     frame["value"] = pd.to_numeric(frame[spec.value], errors="coerce")
@@ -124,7 +111,6 @@ def save_fig(fig, stem: Path) -> None:
 
 
 def testbed_grid(table: pd.DataFrame, workload: str, stat: str):
-    """Hàng = kịch bản, cột = cặp thiết bị (rộng theo số điều kiện), trục y riêng."""
     spec = data.WORKLOADS[workload]
     protocols = [p for p in data.PROTOCOLS if p in set(table["protocol"])]
     widths = [len(t.conditions) + (0.6 if len(t.conditions) == 1 else 0) for t in TESTBEDS]
@@ -156,7 +142,6 @@ def testbed_grid(table: pd.DataFrame, workload: str, stat: str):
 
 
 def completion_heatmap(tables: dict[str, pd.DataFrame]):
-    """Tỉ lệ hoàn thành: hàng = workload · giao thức · kịch bản, cột = cặp thiết bị · điều kiện."""
     columns = [(t, c) for t in TESTBEDS for c in t.conditions]
     col_labels = [CONDITION_LABELS[c] if c != "real" else "No emul." for _, c in columns]
     labels, grid, groups = [], [], []
@@ -205,8 +190,6 @@ def completion_table(workload: str) -> pd.DataFrame:
     return ordered(table)
 
 
-# Heatmap ΔM = (SSH3 − SSH)/SSH × 100 của mean, mỗi panel một cặp thiết bị.
-# Panel (a) là cặp Pi → PC của các hình chính, nên đứng đầu.
 DELTA_ORDER = ("pi-pi", "pi-pc-lan", "pi-aws")
 
 

@@ -1,4 +1,4 @@
-"""Nạp probe text xác định và đánh số từng ký tự."""
+# Nạp probe text xác định và đánh số từng ký tự.
 
 from __future__ import annotations
 
@@ -25,7 +25,6 @@ class ProbeItem:
 
 
 class ProbeSource:
-    """Probe UTF-8, giữ và đánh số cả ký tự newline như W3 minimal."""
 
     def __init__(self, path: str | Path):
         text = Path(path).read_text(encoding="utf-8")

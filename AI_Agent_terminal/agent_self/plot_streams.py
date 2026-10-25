@@ -1,21 +1,5 @@
 #!/usr/bin/env python3
-"""Hình hiệu năng THEO TỪNG STREAM cho kết quả agent_self (W1–W4).
-
-    python3 agent_self/plot_streams.py [results_dir] [--profiles low,medium,high]
-
-Mỗi kịch bản một panel, mỗi stream một cột, nhóm theo giao thức — cùng bố cục,
-màu và hatch với hình per-stream của bộ script W1–W4 (`harness.plotting.
-per_stream_panels`). Số liệu tính thẳng từ bảng thô theo schema gốc mà `mux`
-ghi ra (w1_streams, w2_transfers, w3_keystrokes, w4_keystrokes, w4_background),
-nên mỗi cột là MỘT stream vật lý trong connection, không phải trung bình kịch bản.
-
-Hình ra ở `<results>/<profile>/figures/`:
-  w1_per_stream_latency_<stat>                 độ trễ lệnh trong connection
-  w2_per_stream_content_complete_<stat>        thời điểm quan sát đủ 100 KiB
-  w3_<editor>_per_stream_keystroke_<stat>      echo từng phím
-  w4_<editor>_editor_stream_keystroke_<stat>   echo phím của stream editor
-  w4_<editor>_background_streams_<stat>        từng lệnh nền (Cmd / Output)
-"""
+"""Hình hiệu năng THEO TỪNG STREAM cho kết quả agent_self (W1–W4)."""
 
 from __future__ import annotations
 
@@ -30,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 REPO_DIR = HERE.parents[1]
 sys.path.insert(0, str(REPO_DIR))
 
-from harness.plotting import (  # noqa: E402
+from harness.plotting import (
     per_stream_panels, save_figure, use_paper_style,
 )
 
@@ -63,8 +47,6 @@ def percentile(values: list[float], p: float) -> float:
     return ordered[low] + (ordered[high] - ordered[low]) * (position - low)
 
 
-# {(giao thức, kịch bản, role): [giá trị]} → bảng thống kê đúng dạng
-# per_stream_panels đọc (khoá → {"<stat>_ms": "..."}).
 def summarize(samples: dict) -> dict:
     out = {}
     for key, values in samples.items():
@@ -120,8 +102,6 @@ def plot_profile(base: Path, profile: str) -> int:
     suffix = f" — agent ({profile})"
     made = 0
 
-    # W1: độ trễ lệnh của primitive gốc bên trong connection (marker DONE).
-    # S1 do agent tự chạy `ssh host lệnh`, không qua mux nên không có số theo stream.
     w1 = summarize(collect(read(folder / "w1" / "w1_streams.csv"), "latency_ms",
                            lambda r: r["status"] == "completed"))
     made += draw(w1, SCENARIOS["w1"], out, "w1_per_stream_latency",
@@ -130,7 +110,6 @@ def plot_profile(base: Path, profile: str) -> int:
                  "W1-S1 không có cột: agent tự chạy một lệnh ssh/ssh3/mosh cho mỗi tool "
                  "call, không đi qua mux nên không có độ trễ đo bên trong connection.")
 
-    # W2: thời điểm quan sát đủ 25 dòng payload — so được chéo cả ba giao thức.
     w2 = summarize(collect(read(folder / "w2" / "w2_transfers.csv"),
                            "content_complete_latency_ms",
                            lambda r: r.get("content_complete") == "1"))
@@ -138,7 +117,6 @@ def plot_profile(base: Path, profile: str) -> int:
                  f"W2 — quan sát đủ payload theo từng stream{suffix}", "Độ trễ (ms)",
                  stream_label("output_"), MOSH_NOTE)
 
-    # W3: echo từng phím, mỗi editor một hình.
     keys = read(folder / "w3" / "w3_keystrokes.csv")
     for editor in ("vim", "nano"):
         lookup = summarize(collect(keys, "latency_ms",
@@ -149,8 +127,6 @@ def plot_profile(base: Path, profile: str) -> int:
                      lambda p, r: "Terminal" if p == "mosh" else f"Stream {r.rsplit('_', 1)[-1]}",
                      MOSH_NOTE + " Số của Mosh là local prediction.")
 
-    # W4: stream editor và các stream nền tách hai hình — hai thang đo khác nhau
-    # (echo phím ~10 ms so với hoàn tất một lệnh nền hàng trăm ms).
     keys = read(folder / "w4" / "w4_keystrokes.csv")
     background = read(folder / "w4" / "w4_background.csv")
     for editor in ("vim", "nano"):

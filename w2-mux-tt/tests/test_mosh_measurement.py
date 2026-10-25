@@ -1,3 +1,5 @@
+# Kiểm thử phép đo W2 qua Mosh: dựng màn hình và xác định thời điểm đủ nội dung.
+
 import importlib.util
 import sys
 import threading
@@ -62,7 +64,6 @@ class TerminalScreenTests(unittest.TestCase):
 
 
 class ContentCompletionTests(unittest.TestCase):
-    """Thời điểm nội dung đủ phải đo được trên cả byte stream lẫn screen state."""
 
     def test_byte_stream_records_time_of_last_missing_line(self):
         coordinator = make_coordinator()
@@ -101,8 +102,6 @@ class ContentCompletionTests(unittest.TestCase):
         expected = (prefix + b"AAA\n", prefix + b"BBB\n")
         transfer = coordinator._register("trial:output_0:3", prefix, expected)
 
-        # tmux vẽ từng pane bằng cursor addressing; các dòng không tới liền mạch
-        # trên luồng byte nhưng vẫn nằm đúng hàng của viewport.
         head = prefix.decode()
         coordinator.feed_bytes(f"\x1b[1;1H{head}AAA".encode(), 10, 10)
         self.assertEqual(transfer.unique_matched, 1)
@@ -113,7 +112,6 @@ class ContentCompletionTests(unittest.TestCase):
         self.assertEqual(transfer.content_complete_mono_ns, 25)
 
     def test_last_line_arriving_with_done_marker_is_still_counted(self):
-        """Dấu hoàn thành xử lý trước sẽ làm mất dòng cuối: triệu chứng 24/25."""
         screen = TerminalScreen(rows=8, columns=60)
         coordinator = make_coordinator(screen)
         token = request_token("trial:output_0:5")
@@ -122,12 +120,9 @@ class ContentCompletionTests(unittest.TestCase):
         transfer = coordinator._register("trial:output_0:5", prefix, expected)
         head = prefix.decode()
 
-        # PTY chuyển \n thành \r\n, nên cột được đưa về 0 giữa các dòng.
         coordinator.feed_bytes(f"{head}AAA\r\n".encode(), 10, 10)
         self.assertEqual(transfer.unique_matched, 1)
 
-        # Một khối duy nhất mang cả dòng cuối lẫn dấu hoàn thành, và dấu hoàn
-        # thành ở đây tách được từ chính luồng byte.
         coordinator.feed_bytes(
             f"{head}BBB\r\n__W2TT_DONE__:{token}:0\r\n".encode(), 20, 20,
         )
@@ -142,8 +137,6 @@ class ContentCompletionTests(unittest.TestCase):
         prefix = b"W2S0|" + token.encode()
         transfer = coordinator._register("trial:output_0:4", prefix, ())
 
-        # Dấu hoàn thành bị cursor sequence cắt đôi trên luồng byte thô, nên
-        # chỉ viewport mới ghép lại được thành một dòng hoàn chỉnh.
         marker = f"__W2TT_DONE__:{token}:0"
         coordinator.feed_bytes(f"\x1b[2;1H{marker[:10]}".encode(), 10, 10)
         coordinator.feed_bytes(f"\x1b[2;11H{marker[10:]}".encode(), 20, 20)
@@ -152,7 +145,6 @@ class ContentCompletionTests(unittest.TestCase):
 
 
 class MoshSessionTests(unittest.TestCase):
-    """Mosh luôn là một terminal session duy nhất."""
 
     def _connection(self, roles, rows="128"):
         return DirectW2Connection(
@@ -210,7 +202,6 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(summary["command_visible_mean_ms"], "25.000")
 
     def test_content_complete_is_reported_even_without_a_done_marker(self):
-        """Nội dung đủ vẫn đo được khi dấu hoàn thành không bao giờ tới."""
         analyzer = load_analyzer()
         summary = analyzer.summarize_group([
             self._row(status="timeout", completion_marker_received="0",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tạo và xác minh bốn payload W2 xác định trước."""
+# Tạo và xác minh bốn payload W2 xác định trước.
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from pathlib import Path
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_DIR / "src"))
 
-from constants import (  # noqa: E402
+from constants import (
     PAYLOAD_BYTES, PAYLOAD_LINE_BYTES, PAYLOAD_NAMES, PAYLOAD_SHA256,
 )
 
@@ -22,7 +22,6 @@ LINE_COUNT = PAYLOAD_BYTES // LINE_BYTES
 PAYLOAD_COUNT = len(PAYLOAD_NAMES)
 
 
-# Tạo một dòng ASCII có độ dài cố định và kết thúc bằng LF.
 def build_line(stream_index: int, line_index: int) -> bytes:
     header = f"W2S{stream_index}|{line_index:08d}|".encode("ascii")
     digest = hashlib.sha256(
@@ -36,7 +35,6 @@ def build_line(stream_index: int, line_index: int) -> bytes:
     return line
 
 
-# Tạo toàn bộ byte của một payload.
 def build_payload(stream_index: int) -> bytes:
     payload = b"".join(
         build_line(stream_index, line_index)
@@ -47,7 +45,6 @@ def build_payload(stream_index: int) -> bytes:
     return payload
 
 
-# Ghi payload, bảng băm và manifest xác định.
 def generate(output_dir: Path) -> dict:
     output_dir.mkdir(parents=True, exist_ok=True)
     entries = []
@@ -89,7 +86,6 @@ def generate(output_dir: Path) -> dict:
     return manifest
 
 
-# Kiểm tra payload hiện có khớp manifest vừa tính.
 def verify(output_dir: Path) -> dict:
     expected = generate(output_dir)
     for entry in expected["payloads"]:
@@ -104,7 +100,6 @@ def verify(output_dir: Path) -> dict:
     return expected
 
 
-# Đọc tham số và chuẩn bị payload cho thí nghiệm.
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("output_dir", nargs="?", default="payloads", type=Path)

@@ -1,19 +1,5 @@
 #!/usr/bin/env python3
-"""Tiến trình agent tự nối (W1–W4): nhận một yêu cầu qua stdin, làm hết, trả kết quả.
-
-Chạy như một tiến trình riêng trên PC để đo được hai khoảng anh yêu cầu:
-
-    t_receive_ms  = received − request     (runner ghi yêu cầu → agent đọc xong)
-    t_complete_ms = result − received      (agent đọc xong → câu trả lời cuối)
-
-Mọi mốc là `mono_ns()` (CLOCK_MONOTONIC chung cho mọi tiến trình trên
-cùng máy). Giao thức stdout, mỗi dòng một JSON:
-
-    {"ev":"ready"}                       sau khi nạp xong module, chờ yêu cầu
-    {"ev":"received","mono_ns":…}        vừa đọc xong dòng yêu cầu
-    {"ev":"llm",…} / {"ev":"call",…}     mỗi request LLM / mỗi tool call
-    {"ev":"result","mono_ns":…,…}        câu trả lời cuối và tổng kết
-"""
+# Tiến trình agent tự nối (W1–W4): nhận một yêu cầu qua stdin, làm hết, trả kết quả.
 
 from __future__ import annotations
 
@@ -24,12 +10,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from AI_Agent_terminal.agent_self.llm_client import LLMClient  # noqa: E402
-from AI_Agent_terminal.agent_self.clock import mono_ns  # noqa: E402
-from AI_Agent_terminal.agent_self.prompts import (  # noqa: E402
+from AI_Agent_terminal.agent_self.llm_client import LLMClient
+from AI_Agent_terminal.agent_self.clock import mono_ns
+from AI_Agent_terminal.agent_self.prompts import (
     SYSTEM_PROMPT, TOOL_SCHEMA, Plan, Step,
 )
-from AI_Agent_terminal.agent_self.shell_tool import ShellTool  # noqa: E402
+from AI_Agent_terminal.agent_self.shell_tool import ShellTool
 
 
 def emit(payload: dict) -> None:
@@ -62,18 +48,10 @@ def run(request: dict, received_ns: int) -> dict:
     max_requests = int(request.get("max_requests", 300))
     max_nudges = int(request.get("max_nudges", 200))
     budget_s = float(request.get("budget_seconds", 7200))
-    # Dừng khi model thoái hoá: quá nhiều request liền mà không lệnh nào mới chạy
-    # (smoke S4: 197 call đối số rỗng, 200 lần "done=79", ngữ cảnh 31k token, 2 giờ).
     max_stall = int(request.get("max_stall_requests", 12))
-    # Đã chạy được một phần rồi mới kẹt (final low W2: model trả trọn lô 25–39 lệnh, sau đó
-    # chỉ trả `done=72` hay "command failed" bất kể nhắc gì). Sau `reset_after_stall` request
-    # không tiến, mở lại ngữ cảnh mới [system, task] y nguyên; tool vẫn giữ tiến độ và mỗi
-    # tool result báo progress + lệnh kế tiếp. Tối đa `max_context_resets` lần (cột `context_resets`).
     reset_after_stall = int(request.get("reset_after_stall", 3))
     max_context_resets = int(request.get("max_context_resets", 5))
     context_resets = 0
-    # Request ngay sau một câu nhắc dùng nhiệt độ này (mọi request khác = temperature
-    # gốc, 0): ở temperature=0 model trả lại đúng câu bịa cũ lần này qua lần khác.
     base_temperature = client.temperature
     resample_temperature = float(request.get("resample_temperature", base_temperature))
     resample_next = False
@@ -111,7 +89,7 @@ def run(request: dict, received_ns: int) -> dict:
             resampled += int(resample_next)
             resample_next = False
             text, calls, stats = client.chat(messages, TOOL_SCHEMA)
-        except Exception as exc:          # LLMError hoặc lỗi mạng tới Ollama
+        except Exception as exc:
             status = "llm_error"
             final = repr(exc)[:200]
             break
@@ -126,10 +104,6 @@ def run(request: dict, received_ns: int) -> dict:
               "output_tokens": stats.get("output_tokens", 0),
               "tool_calls": len(calls), "done_reason": stats.get("done_reason", ""),
               "text": (text or "")[:300]})
-        # Chưa chạy lệnh nào mà model trả văn bản (đo được: tự in `done=1,2,…` hoặc
-        # `ALL DONE`, ngẫu nhiên kể cả cùng prompt ở temperature=0). Giữ câu đó rồi nhắc thì
-        # model đếm khống tiếp; nên BỎ câu trả lời và gửi lại đúng request đầu, tối đa
-        # `max_restarts` lần (cột `restarts`). Prompt gửi lại y nguyên.
         if not calls and not tool.calls and restarts < max_restarts:
             restarts += 1
             messages = [dict(m) for m in initial]
@@ -154,15 +128,8 @@ def run(request: dict, received_ns: int) -> dict:
             messages.append({"role": "user", "content":
                              "Your reply was empty. Continue with the next step."})
             continue
-        # Model trả lời bằng văn bản khi chưa đủ lệnh. Đã đo bằng cách dựng lại ngữ cảnh
-        # và gửi thẳng Ollama: nếu câu nhắc nằm NGAY sau các tool result (không có lượt
-        # assistant ở giữa), qwen2.5:3b viết tiếp một `<tool_response>` bịa (0/3 lần gọi
-        # tool); GIỮ lượt trả lời của nó rồi mới nhắc thì 3/3 lần gọi đủ 5 lệnh, kể cả ở
-        # temperature=0. Câu tự bịa kết quả thì không giữ (giữ thì nó lặp lại mẫu đó).
         if not tool.all_done() and nudges < max_nudges:
             nudges += 1
-            # Luôn giữ lượt trả lời thật của model (kể cả câu bịa) để ngữ cảnh xen kẽ
-            # assistant/user; câu bịa thì được sửa lại bằng một câu nhắc nói rõ.
             messages.append({"role": "assistant", "content": text})
             resample_next = resample_temperature != base_temperature
             step = tool.next_step()

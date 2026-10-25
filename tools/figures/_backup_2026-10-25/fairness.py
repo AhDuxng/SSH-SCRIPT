@@ -1,23 +1,5 @@
 #!/usr/bin/env python3
-"""Độ đều giữa các stream trong CÙNG một vòng đo — bổ sung cho fig5 và fig21.
-
-    python3 tools/figures/fairness.py
-
-fig5/fig21 vẽ mean của từng stream: mỗi cột là trung bình qua cả trăm vòng, nên
-chênh lệch giữa các stream trong một vòng bị trung bình hoá mất. Ở đây mỗi
-"vòng" là một lần mọi stream của kết nối cùng làm một đơn vị đo (một lệnh W1,
-một lần truyền W2, một phím W3, sau barrier của harness). Với vòng có đủ n stream:
-
-    spread_pct = (max − min) / mean × 100      stream chậm nhất lệch stream nhanh nhất bao nhiêu
-    jain       = (Σx)² / (n · Σx²)              chỉ số công bằng Jain (1 = đều tuyệt đối)
-
-Hình vẽ spread (dễ đọc hơn Jain, vốn dồn sát 1); CSV ghi cả hai. Điểm là mean
-của spread qua mọi vòng, thanh sai số là bootstrap theo trial (script) hoặc
-phiên (agent), đúng như các hình khác.
-
-Nguồn: script = `wN-mux-tt/pi_runs_LAN/{low,medium,high}`, agent =
-`AI_Agent_terminal/results/{low,medium,high}`. Mosh không có vì chỉ đo 1 stream.
-"""
+# Độ đều giữa các stream trong CÙNG một vòng đo — bổ sung cho fig5 và fig21.
 
 from __future__ import annotations
 
@@ -31,16 +13,15 @@ import matplotlib.pyplot as plt
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import data  # noqa: E402
-import style  # noqa: E402
-from style import PROFILE_SHORT, PROTOCOL_STYLE  # noqa: E402
+import data
+import style
+from style import PROFILE_SHORT, PROTOCOL_STYLE
 
 AGENT_ROOT = data.REPO / "AI_Agent_terminal" / "results"
 OUT = data.REPO / "figures" / "fairness"
 PAPER = data.REPO / "figures" / "paper"
 WRITTEN: list[str] = []
 
-# nguồn → workload → (tệp, cột độ trễ, cột stream, khoá vòng, cụm bootstrap, kịch bản 2/4 stream)
 SOURCES = {
     "script": {
         "w1": ("samples.csv", "latency_ms", "stream_index", ("trial_id", "sample_index"),
@@ -77,7 +58,6 @@ def load(source: str, workload: str) -> pd.DataFrame:
     frame = pd.concat(frames, ignore_index=True)
     frame = frame[frame["scenario"].isin(scenarios) & frame["protocol"].isin(("ssh", "ssh3"))].copy()
     frame["value"] = pd.to_numeric(frame[value], errors="coerce")
-    # Cùng quy tắc chọn mẫu với data.units: W2 chỉ lượt đủ nội dung, W3 phím đã hiện.
     if workload == "w2":
         frame.loc[frame["status"] != "completed", "value"] = np.nan
     elif workload == "w3":
@@ -89,7 +69,6 @@ def load(source: str, workload: str) -> pd.DataFrame:
 
 
 def rounds(source: str, workload: str) -> pd.DataFrame:
-    """Một dòng cho mỗi vòng có đủ mọi stream của kết nối."""
     frame = load(source, workload)
     keys = list(SOURCES[source][workload][3])
     cluster = SOURCES[source][workload][4]
@@ -134,7 +113,6 @@ def summarize(table: pd.DataFrame) -> pd.DataFrame:
 
 
 def figure(tables: dict, streams: int):
-    """Hàng = workload, cột = nguồn (script | agent); trục x = profile."""
     workloads = list(SOURCES["script"])
     fig, grid = plt.subplots(len(workloads), 2, figsize=(style.DOUBLE_COLUMN, 2.0 * len(workloads) + 0.4),
                              squeeze=False)
@@ -187,13 +165,6 @@ DUMBBELL_YLABEL = {"w1": "W1 command\nlatency (ms)", "w2": "W2 output\nlatency (
 
 
 def dumbbell(tables: dict, streams: int):
-    """Mỗi vòng: stream nhanh nhất và chậm nhất. Vạch dưới = trung vị stream nhanh
-    nhất, vạch trên = trung vị stream chậm nhất, chấm = trung vị trung bình vòng.
-
-    Đọc: thanh NGẮN và CAO = mọi stream cùng chậm (một mất gói chặn cả kết nối,
-    head-of-line blocking); thanh DÀI với đáy THẤP = chỉ stream gặp sự cố chậm,
-    các stream khác không bị kéo theo.
-    """
     workloads = list(SOURCES["script"])
     fig, grid = plt.subplots(len(workloads), 2, figsize=(style.DOUBLE_COLUMN, 2.15 * len(workloads) + 0.4),
                              squeeze=False)

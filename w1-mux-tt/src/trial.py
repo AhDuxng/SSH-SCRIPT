@@ -1,3 +1,5 @@
+# Thi hành một trial W1 trên đúng một connection.
+
 from __future__ import annotations
 
 import hashlib
@@ -8,7 +10,6 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from constants import COMMANDS
 
 
-# Tạo phần định danh chung cho một stream.
 def _sample_base(trial: dict, role: str, index: int, stream) -> dict:
     return {
         **trial,
@@ -19,7 +20,6 @@ def _sample_base(trial: dict, role: str, index: int, stream) -> dict:
     }
 
 
-# Tạo kế hoạch mẫu bằng cách lặp tuần tự năm lệnh.
 def build_sample_plan(samples_per_stream: int):
     if samples_per_stream <= 0 or samples_per_stream % len(COMMANDS) != 0:
         raise ValueError(
@@ -36,7 +36,6 @@ def build_sample_plan(samples_per_stream: int):
     ]
 
 
-# Tạo một mẫu lỗi chưa có kết quả lệnh.
 def _failed_sample(trial, role, index, stream, sample, status, note):
     return {
         **_sample_base(trial, role, index, stream),
@@ -60,7 +59,6 @@ def _failed_sample(trial, role, index, stream, sample, status, note):
     }
 
 
-# Chạy tuần tự toàn bộ kế hoạch mẫu trên một stream.
 def run_stream(
     trial, role, index, stream, barrier, command_timeout,
     sample_plan, live_progress, live_every, continue_after_timeout=False,
@@ -199,7 +197,6 @@ def run_stream(
     return rows, summary
 
 
-# Điền đủ dữ liệu khi trial không thể chạy.
 def unavailable_rows(
     trial: dict, roles: list[str], sample_plan: list[dict], status: str, note: str
 ):
@@ -224,7 +221,6 @@ def unavailable_rows(
     return samples, streams
 
 
-# Mở connection, đồng bộ stream và chạy một trial.
 def run_trial(cfg: dict, trial: dict, connection_factory):
     roles = [f"command_{index}" for index in range(trial["stream_count"])]
     timeout = float(cfg.get("COMMAND_TIMEOUT", "30"))
@@ -248,7 +244,6 @@ def run_trial(cfg: dict, trial: dict, connection_factory):
     try:
         streams = connection.open(ready_timeout)
         setup_ms = (time.perf_counter_ns() - setup_started) / 1_000_000.0
-        # READY đã được đọc hết nên buffer sạch trước warm-up chung.
         time.sleep(warmup)
         barrier = threading.Barrier(len(roles))
         workload_started = time.perf_counter_ns()

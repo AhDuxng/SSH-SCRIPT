@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""So sánh nhiều lần chạy W2 để cô lập nguyên nhân chênh lệch SSH3 vs SSH."""
+# So sánh nhiều lần chạy W2 để cô lập nguyên nhân chênh lệch SSH3 vs SSH.
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from pathlib import Path
 SCENARIOS = ("W2-S1", "W2-S2", "W2-S4")
 
 
-# Đọc scenario_summary.csv của một lần chạy.
 def load_summary(result_dir: Path) -> dict:
     path = result_dir / "scenario_summary.csv"
     if not path.exists():
@@ -24,7 +23,6 @@ def load_summary(result_dir: Path) -> dict:
         }
 
 
-# Chuyển một trường CSV sang số hoặc None.
 def number(row, field):
     value = row.get(field, "") if row else ""
     try:
@@ -33,19 +31,16 @@ def number(row, field):
         return None
 
 
-# Chia hai giá trị và giữ None khi thiếu dữ liệu.
 def ratio(numerator, denominator):
     if numerator is None or not denominator:
         return None
     return numerator / denominator
 
 
-# Định dạng số hoặc N/A cho bảng văn bản.
 def fmt(value, digits=3, suffix=""):
     return "N/A" if value is None else f"{value:.{digits}f}{suffix}"
 
 
-# Tính các chỉ số so sánh SSH3/SSH của một lần chạy.
 def compare_run(summary: dict, metric: str) -> list[dict]:
     rows = []
     for scenario in SCENARIOS:
@@ -74,7 +69,6 @@ def compare_run(summary: dict, metric: str) -> list[dict]:
     return rows
 
 
-# In bảng chính và mức thay đổi so với lần chạy tham chiếu.
 def report(runs: list[tuple[str, list[dict]]], metric: str) -> None:
     baseline_label, baseline_rows = runs[0]
     baseline = {row["scenario"]: row for row in baseline_rows}
@@ -130,7 +124,6 @@ def report(runs: list[tuple[str, list[dict]]], metric: str) -> None:
             )
 
 
-# Đọc tham số và in bảng so sánh các lần chạy.
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=(

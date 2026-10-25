@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
-# AI agent trên PC mới (netpc, GPU RTX 5060) -> Pi 192.168.2.100, cùng cấu hình lần đo chính trên pc1:
-#   TRIALS=10; W1/W2 AGENT_SELF_TOTAL=30; W3/W4 6 tool call; ssh3,ssh,mosh; config.env giữ nguyên.
-#   bash run_new_pc.sh [low medium high]
-# Kết quả: results-new-pc/<profile>/<w>/ (đúng bố cục results-old-pc) + instrumentation/ (CPU từng nhân hai đầu,
-# GPU mỗi 1 s, snapshot nstat/tc/tcp_metrics/CPU tiến trình, run_info.json). Ô đã có thì bỏ qua.
-# Không sửa mã có sẵn; netem đặt bằng set_network.sh nguyên bản ở cả hai đầu.
+# Chạy AI agent trên PC mới (netpc, GPU) tới Pi 192.168.2.100 cho các profile low/medium/high.
+
 set -euo pipefail
 export PATH="$PATH:/usr/sbin:/sbin"
 AGENT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,7 +27,7 @@ echo "## ip tcp_metrics show"; ip tcp_metrics show 2>/dev/null || true; echo "##
 echo "## processes (pid ppid comm cputime_s etime_s)"; ps -eo pid=,ppid=,comm=,times=,etimes= | grep -E " (ollama|llama-server|sshd|ssh3-server|ssh3-mux-stdio|ssh|mosh-server|mosh-client|python3?|vim|nano)\b" || true'
 snapshot() { mkdir -p "$1"; bash -c "${SNAP//IFACE/$IF_C}" >"$1/$2_client.txt" 2>&1 || true; remote "${SNAP//IFACE/$IF_S}" >"$1/$2_server.txt" 2>&1 || true; }
 
-run_cell() {   # $1 profile, $2 workload, [$3 thư mục gốc kết quả, $4 env thêm...]
+run_cell() {
   local p="$1" wl="$2" root="${3:-$RES}" dir rc=0 start end; shift 3 2>/dev/null || shift $#
   dir="$root/$p/$wl"; local ins="$dir/instrumentation"
   if [[ -e "$dir" ]]; then log "BỎ QUA $p/$wl (đã có)"; return 0; fi
@@ -65,7 +61,6 @@ EOF
 cleanup() { bash "$REPO/set_network.sh" "$IF_C" clear >/dev/null 2>&1 || true; remote "bash $RLIB/set_network.sh $IF_S clear" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
-# Smoke-test: 1 phiên W1-S1 SSH ở low, ghi ra /tmp; hỏng thì dừng ngay.
 SMOKE=/tmp/newpc_smoke_$(date +%Y%m%dT%H%M%S)
 keep_t=$TRIALS keep_n=$TOTAL; TRIALS=1 TOTAL=5
 run_cell low w1 "$SMOKE" AGENT_SELF_SCENARIOS=W1-S1 PROTOCOLS=ssh

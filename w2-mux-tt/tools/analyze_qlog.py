@@ -1,14 +1,5 @@
 #!/usr/bin/env python3
-"""Rút cwnd, sự kiện mất gói và PTO từ qlog của quic-go.
-
-Trả lời trực tiếp câu hỏi vì sao SSH3 chậm hơn dưới mất gói:
-  - congestion_window có sập và ở lại mức thấp giữa các sample không?
-  - mất gói được phát hiện bằng ngưỡng thứ tự, ngưỡng thời gian, hay PTO?
-  - pto_count leo tới đâu?
-
-Lưu ý ngữ nghĩa: trong W2 phía GỬI 100 KiB là server, nên cwnd cần nhìn là
-qlog của ssh3-server. qlog phía client cho biết nó nhận và ACK ra sao.
-"""
+# Rút cwnd, sự kiện mất gói và PTO từ qlog của quic-go.
 
 from __future__ import annotations
 
@@ -20,8 +11,8 @@ from pathlib import Path
 REPO_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_DIR))
 
-from harness.results import write_rows  # noqa: E402
-from harness.statistics import percentile  # noqa: E402
+from harness.results import write_rows
+from harness.statistics import percentile
 
 SUMMARY_FIELDS = (
     "source", "role", "events",
@@ -32,7 +23,6 @@ SUMMARY_FIELDS = (
 )
 
 
-# Đọc từng bản ghi JSON-SEQ; bỏ qua dòng hỏng thay vì làm hỏng cả tệp.
 def read_events(path: Path):
     with path.open("r", encoding="utf-8", errors="replace") as handle:
         for line in handle:
@@ -47,7 +37,6 @@ def read_events(path: Path):
                 yield record
 
 
-# Gom số liệu của một tệp qlog.
 def summarize(path: Path) -> dict:
     cwnd: list[float] = []
     in_flight: list[float] = []

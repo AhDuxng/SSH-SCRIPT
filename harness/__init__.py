@@ -1,10 +1,4 @@
-"""Khung chạy thí nghiệm: cấu hình, ma trận, kết quả và thống kê.
-
-Package này chứa mọi thứ *quanh* phép đo — quyết định chạy tổ hợp nào, đọc và
-kiểm tra cấu hình, ghi kết quả, tổng hợp thống kê. Nó phụ thuộc vào
-`stream_mux` để mở connection, nhưng `stream_mux` không bao giờ phụ thuộc
-ngược lại: lõi transport chỉ biết mở, kiểm chứng và đóng stream.
-"""
+# Khung chạy thí nghiệm: cấu hình, ma trận, kết quả và thống kê.
 
 from .experiment import (
     DEFAULT_TRIALS_PER_CONFIGURATION,

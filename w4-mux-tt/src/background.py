@@ -1,4 +1,4 @@
-"""Measured W1/W2 background workloads used by W4."""
+# Tải nền W1/W2 có đo, dùng trong W4.
 
 from __future__ import annotations
 
@@ -36,7 +36,6 @@ class Pending:
 
 
 class BackgroundCoordinator:
-    """Execute one framed command at a time on one lossless transport stream."""
 
     def __init__(self, raw_stream):
         self.raw_stream = raw_stream
@@ -112,9 +111,6 @@ class BackgroundCoordinator:
                 raise RuntimeError(f"{self.raw_stream.role}: concurrent execute is not allowed")
             self.pending = pending
         if capture_expected:
-            # W1 commands are dynamic. Spool exactly this invocation once on
-            # the server, announce its byte count/hash, then send those same
-            # bytes to the client so completeness is objectively verifiable.
             wrapped = (
                 "__w4_tmp=$(mktemp); "
                 f"printf '__W4BG_START__:{token}\\n'; "
@@ -255,5 +251,3 @@ def run_direct_background(cfg, trial, role, stream, coordinator, stop_event, sta
         ):
             break
     return rows
-
-

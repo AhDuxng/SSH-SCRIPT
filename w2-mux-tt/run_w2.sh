@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Chạy toàn bộ W2 theo config.env và ghi log cạnh thư mục kết quả.
+
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -11,7 +13,6 @@ if [[ ! -f "$CONFIG" ]]; then
   exit 2
 fi
 
-# Đọc cấu hình nhưng giữ giá trị môi trường truyền từ dòng lệnh.
 while IFS= read -r line || [[ -n "$line" ]]; do
   [[ -z "$line" || "$line" == \#* || "$line" != *=* ]] && continue
   key="${line%%=*}"
@@ -38,7 +39,6 @@ mkdir -p "$RESULT_PATH"
 source "$REPO_DIR/stream_mux/scripts/run_logging.sh"
 stream_mux_start_run_log "$RESULT_PATH" "$PROJECT_DIR/run_w2.sh" "$CONFIG"
 
-# Tạo lại cùng một bộ payload xác định trước ở ngoài khoảng đo.
 "$PYTHON_COMMAND" tools/generate_payloads.py "$PAYLOAD_PATH"
 
 if [[ ",${PROTOCOLS}," == *,ssh3,* ]]; then
@@ -75,7 +75,6 @@ if [[ "${SSH_BATCH_MODE:-1}" == "1" ]]; then
   SCP_DEPLOY_ARGS+=(-o BatchMode=yes)
 fi
 
-# Triển khai và xác minh payload trước khi tạo bất kỳ trial nào.
 REMOTE_QUOTED="$(printf '%q' "$REMOTE_PATH")"
 PREFLIGHT="mkdir -p $REMOTE_QUOTED"
 ssh "${SSH_DEPLOY_ARGS[@]}" \

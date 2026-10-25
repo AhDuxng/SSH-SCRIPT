@@ -1,16 +1,4 @@
-"""Tool `run_shell(command)` của agent tự nối.
-
-Mô hình không tự chạy lệnh: nó trả về lời gọi `run_shell(command)` có cấu trúc, và mã ở
-đây mới là nơi THỰC THI. Mỗi lời gọi:
-1. Kiểm chuỗi lệnh có NGUYÊN VĂN trong danh sách bước của prompt không; lệnh lạ, lệnh gọi
-   sau khi đã đủ số lệnh, hay đối số rỗng đều bị từ chối, không chạy, ghi `rejected=1`.
-2. Bấm giờ, chạy lệnh bằng `bash -c` như một tiến trình con (Mosh trong pseudo-terminal
-   vì mosh-client bắt buộc có terminal), chờ tiến trình thoát, bấm giờ lần nữa.
-3. Trả cho mô hình MỘT dòng: mã thoát, số byte, tiến độ, lệnh kế tiếp (nguyên văn).
-
-Biến môi trường `W_CALL_NO` = số thứ tự lời gọi, để `mux` gắn số liệu chi tiết của nó
-(độ trễ từng stream, từng phím…) vào đúng lời gọi.
-"""
+# Tool `run_shell(command)` của agent tự nối.
 
 from __future__ import annotations
 
@@ -32,8 +20,8 @@ class ShellTool:
         self.by_command = {step.command: step for step in plan.steps}
         self.total = plan.total
         self.sequence = expected_sequence(plan)
-        self.position = 0                   # vị trí trong chuỗi chuẩn
-        self.done = 0                       # số lệnh đã chạy (không tính rejected)
+        self.position = 0
+        self.done = 0
         self.env = {**os.environ, **(env or {})}
         self.env["PATH"] = f"{BIN_DIR}{os.pathsep}{self.env.get('PATH', '')}"
         self.env.setdefault("TERM", "xterm-256color")
@@ -50,12 +38,8 @@ class ShellTool:
             return None
         if self.position < len(self.sequence):
             return self.sequence[self.position]
-        # Lệnh lệch thứ tự có thể đẩy con trỏ quá cuối chuỗi trước khi đủ số lệnh
-        # (final low: W1-S2 dừng ở 99/100 vì `next` thành rỗng). Khi đó lặp tiếp vòng.
         return self.plan.steps[self.position % len(self.plan.steps)]
 
-    # Đuôi mọi tool result: ghi NGUYÊN VĂN lệnh kế tiếp (smoke: model 3B không tự ghép
-    # được số bước thành lệnh).
     def _tail(self) -> str:
         if self.all_done():
             return f"progress={self.done}/{self.total} ALL DONE"
@@ -131,7 +115,6 @@ class ShellTool:
         if in_order or self.position >= len(self.sequence):
             self.position += 1
         else:
-            # Lệch thứ tự: dời con trỏ tới sau lần xuất hiện kế tiếp của bước này.
             for index in range(self.position, len(self.sequence)):
                 if self.sequence[index].command == step.command:
                     self.position = index + 1

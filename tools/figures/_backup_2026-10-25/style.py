@@ -1,35 +1,25 @@
-"""Kiểu dáng chung cho mọi hình của paper.
-
-Màu theo giao thức là cố định ở mọi hình: SSH3 vàng, SSH xanh dương, Mosh xanh
-lá (đã chạy bộ kiểm palette: đạt phân biệt màu cho người mù màu; vàng thiếu
-tương phản với nền nên mọi cột đều có viền đậm và nhãn số bằng mực đen). Mỗi
-giao thức có thêm một kiểu gạch và một kiểu nét, để hình in đen trắng vẫn đọc
-được, giống cách paper mẫu dùng gạch chéo.
-"""
+# Kiểu dáng chung cho mọi hình của paper.
 
 from __future__ import annotations
 
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.colors import to_rgb  # noqa: E402
-from matplotlib.patches import Patch  # noqa: E402
-from matplotlib.lines import Line2D  # noqa: E402
-from matplotlib.legend_handler import HandlerTuple  # noqa: E402
+import matplotlib.pyplot as plt
+from matplotlib.colors import to_rgb
+from matplotlib.patches import Patch
+from matplotlib.lines import Line2D
+from matplotlib.legend_handler import HandlerTuple
 
-# Cỡ chữ và khoảng cách dòng theo template của bài: 9 pt, dòng 11,5 pt. Matplotlib
-# tính khoảng cách dòng theo bội số cỡ chữ, nên 11,5 / 9.
 FONT_SIZE = 12.0
-NUMBER_SIZE = 10.0         # số: nhãn giá trị, số trên trục
-TEXT_SIZE = 12.0           # chữ: tiêu đề, nhãn trục, chú giải, nhãn nhóm
+NUMBER_SIZE = 10.0
+TEXT_SIZE = 12.0
 
 
 def is_number(text: str) -> bool:
-    """Nhãn chỉ gồm số (kể cả dấu, %, † và dấu trừ Unicode của matplotlib)."""
     import re
     return bool(re.fullmatch(r"[+\-\u2212]?\d+(\.\d+)?%?†?", text.strip()))
-LINE_SPACING = 1.28         # khoảng cách dòng / cỡ chữ (11,5 pt ứng với chữ 9 pt)
+LINE_SPACING = 1.28
 
 INK = "#263445"
 INK_MUTED = "#667486"
@@ -93,38 +83,25 @@ def apply() -> None:
     })
 
 
-# Cỡ chữ theo class USG hai cột: thân bài 9 pt, caption 8 pt, \footnotesize 7 pt.
-# Hình rộng đúng \textwidth nên đưa vào LaTeX không bị co: tiêu đề panel 9 pt,
-# trục và chú giải 8 pt, nhãn số 7 pt.
-
-
 def label_color(protocol: str) -> str:
-    """Màu nhãn số của một giao thức: sắc đậm của chính màu đường/cột đó.
-
-    Màu gốc (nhất là vàng SSH3) quá nhạt để làm chữ trên nền trắng, nên dùng
-    màu viền — cùng sắc độ, đủ tương phản để đọc.
-    """
     return PROTOCOL_STYLE[protocol]["edge"]
 
 
 def tint(color: str, amount: float = 0.72) -> tuple[float, float, float]:
-    """Pha màu với trắng: nền cột nhạt để gạch chéo và viền nổi lên."""
     r, g, b = to_rgb(color)
     return (r + (1 - r) * amount, g + (1 - g) * amount, b + (1 - b) * amount)
 
 
-HATCH_TINT = 0.45  # gạch nhạt hơn viền, như paper mẫu
+HATCH_TINT = 0.45
 
 
 def bar_kwargs(protocol: str) -> dict:
-    """Lớp nền: màu nhạt và gạch nhạt (matplotlib lấy màu gạch từ edgecolor)."""
     style = PROTOCOL_STYLE[protocol]
     return dict(facecolor=tint(style["color"]), edgecolor=tint(style["color"], HATCH_TINT),
                 hatch=style["hatch"], linewidth=0)
 
 
 def outline_kwargs(protocol: str) -> dict:
-    """Lớp viền: đậm, không gạch, vẽ chồng lên lớp nền."""
     return dict(facecolor="none", edgecolor=PROTOCOL_STYLE[protocol]["edge"], linewidth=0.55)
 
 
@@ -134,7 +111,6 @@ def draw_bar(ax, x, height, width, protocol, bottom=0.0, zorder=2):
 
 
 def bar_handle(protocol: str, label: str | None = None):
-    """Ô chú giải hai lớp giống hệt cột."""
     return (Patch(**bar_kwargs(protocol)),
             Patch(label=label or PROTOCOL_STYLE[protocol]["label"], **outline_kwargs(protocol)))
 
@@ -146,7 +122,6 @@ def protocol_handles(protocols, kind: str = "bar"):
         if kind == "bar":
             handles.append(bar_handle(protocol))
         else:
-            # "step" là đường CDF không có marker, nên chú giải cũng không có.
             marker = style["marker"] if kind == "line" else None
             handles.append(Line2D([0], [0], color=style["color"], lw=1.6,
                                   linestyle=style["linestyle"], marker=marker,
@@ -164,7 +139,6 @@ def top_legend(fig, handles, ncol=None, y=1.0):
 
 
 def fit_value_labels(fig, pad_px=4, rounds=8) -> None:
-    """Nâng trục y tới khi mọi nhãn số xoay dọc nằm trọn trong khung (đo sau khi vẽ)."""
     for _ in range(rounds):
         fig.canvas.draw()
         renderer = fig.canvas.get_renderer()
@@ -185,7 +159,6 @@ def fit_value_labels(fig, pad_px=4, rounds=8) -> None:
 
 
 def save(fig, path_stem) -> list[str]:
-    # Mọi chữ trong hình (kể cả chữ do hàm khác thêm vào) cùng một cỡ và khoảng dòng.
     from matplotlib.text import Text
     for text in fig.findobj(Text):
         if not getattr(text, "_keep_size", False):
@@ -202,9 +175,7 @@ def save(fig, path_stem) -> list[str]:
 
 
 def horizontal_stem(workload: str, kind: str):
-    """Workload-specific folder and descriptive filename for horizontal exports."""
     from pathlib import Path
-    # Match the source names in figures/w1-fig through figures/w4-fig.
     metrics = {w: "streams_mean" for w in ("w1", "w2", "w3", "w4")}
     layouts = {"conditions": "by_network_condition", "range": "range",
                "shaded": "grouped_bars"}

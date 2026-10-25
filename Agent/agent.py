@@ -1,20 +1,5 @@
 #!/usr/bin/env python3
-"""Agent CLI chạy trên model local qua Ollama.
-
-**Tương thích cờ với Gemini CLI.** Đó là chủ đích: wrapper của W5
-(`w5-mux-tt/server/w5_wrapper.py`) gọi agent bằng `-p`, `--model`,
-`--approval-mode` và `--output-format`, đọc đầu ra `stream-json`, và đọc
-telemetry qua `GEMINI_TELEMETRY_OUTFILE`. Agent này nói đúng những thứ đó, nên
-chuyển W5 từ đám mây sang model local chỉ là đổi `W5_AGENT_BIN` trong
-`config.env`, không phải sửa mã.
-
-Nó cũng đọc `GEMINI.md` của thư mục làm việc làm ngữ cảnh, nên toàn bộ
-`w5-mux-tt/repo_template/` dùng lại nguyên vẹn.
-
-Dùng:
-    agent.py -p "Do the task in GEMINI.md." --output-format stream-json
-    agent.py --check            kiểm Ollama và model đã sẵn sàng chưa
-"""
+# Agent CLI chạy trên model local qua Ollama.
 
 from __future__ import annotations
 
@@ -25,10 +10,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-from emit import Emitter, telemetry_path_from_env  # noqa: E402
-from loop import MAX_STEPS, run_turn  # noqa: E402
-from ollama_client import OllamaClient  # noqa: E402
-from tools import Toolbox  # noqa: E402
+from emit import Emitter, telemetry_path_from_env
+from loop import MAX_STEPS, run_turn
+from ollama_client import OllamaClient
+from tools import Toolbox
 
 VERSION = "0.1.0"
 DEFAULT_HOST = "http://127.0.0.1:11434"
@@ -46,8 +31,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("-m", "--model", default=env("AGENT_MODEL", DEFAULT_MODEL))
     parser.add_argument("--output-format", default="text",
                         choices=("text", "json", "stream-json"))
-    # Nhận và bỏ qua: agent này không có bước hỏi duyệt nào, mọi công cụ đã bị
-    # ràng vào thư mục làm việc. Giữ cờ để wrapper không phải phân biệt.
     parser.add_argument("--approval-mode", default="yolo",
                         choices=("default", "auto_edit", "yolo", "plan"))
     parser.add_argument("--yolo", action="store_true")
@@ -65,9 +48,6 @@ def build_parser() -> argparse.ArgumentParser:
                         default=float(env("AGENT_TEMPERATURE", "0")))
     parser.add_argument("--seed", type=int, default=int(env("AGENT_SEED", "20260916")))
     parser.add_argument("--num-ctx", type=int, default=int(env("AGENT_NUM_CTX", "8192")))
-    # Trần token đầu ra mỗi bước và hạn mức thời gian cả lượt. Hai cái này
-    # chặn cùng một bệnh: model sinh liên tục không dừng (đã đo 5522 token /
-    # 10 phút), làm client bỏ cuộc và mất trắng lượt đo.
     parser.add_argument("--num-predict", type=int,
                         default=int(env("AGENT_NUM_PREDICT", "768")))
     parser.add_argument("--turn-budget", type=float,

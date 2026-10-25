@@ -1,13 +1,4 @@
-"""Client Ollama tối giản, chỉ dùng thư viện chuẩn.
-
-Không dùng `requests` hay SDK nào: máy đo là Raspberry Pi và một PC Ubuntu, và
-mỗi gói phải cài thêm là một thứ có thể sai lệch giữa hai máy. `urllib` có sẵn
-ở mọi bản Python 3.
-
-Ollama trả về NDJSON khi bật stream: mỗi dòng là một JSON. Ta phát từng mẩu văn
-bản ra ngoài ngay khi nhận được, vì client của W5 chốt mốc "nội dung AI đầu
-tiên" dựa vào thời điểm mẩu đầu tiên tới nơi.
-"""
+# Client Ollama tối giản, chỉ dùng thư viện chuẩn.
 
 from __future__ import annotations
 
@@ -17,7 +8,7 @@ import urllib.request
 
 
 class OllamaError(Exception):
-    """Không gọi được model; thông điệp đủ để chẩn đoán mà không cần log riêng."""
+    pass
 
 
 class OllamaClient:
@@ -27,19 +18,9 @@ class OllamaClient:
         self.host = host.rstrip("/")
         self.model = model
         self.timeout = timeout
-        # Nhiệt độ 0 và seed cố định là điều kiện để đầu ra lặp lại được giữa
-        # các trial. Đó chính là lý do chính khiến model local tốt hơn API cho
-        # phép đo này: `output_bytes` không còn dao động.
         self.temperature = temperature
         self.seed = seed
         self.num_ctx = num_ctx
-        # Trần token đầu ra. KHÔNG đặt trần thì model có thể sinh liên tục:
-        # đã đo một lượt sinh 5522 token trong 10 phút 2 giây, làm hỏng cả
-        # phiên đo vì client bỏ cuộc trước. Các việc của W5 đều dưới 400 token.
-        #
-        # 768 là đánh đổi có đo: đủ rộng cho một lời gọi write_file hợp lệ, mà
-        # một bước hỏng (model lan man giữa lời gọi rồi bị cắt) chỉ tốn ~80 s
-        # thay vì ~170 s như khi để 1536.
         self.num_predict = num_predict
 
     def _post(self, path: str, payload: dict):
@@ -58,7 +39,6 @@ class OllamaClient:
                 f"không nối được Ollama ở {self.host}: {exc.reason}"
             ) from None
 
-    # Kiểm Ollama có sống và model đã kéo về chưa. Dùng ở preflight.
     def check(self) -> tuple[bool, str]:
         try:
             with urllib.request.urlopen(f"{self.host}/api/tags",
@@ -73,8 +53,6 @@ class OllamaClient:
         return False, (f"chưa kéo model {self.model}; đang có: "
                        + (", ".join(names) or "không có model nào"))
 
-    # Gọi /api/chat ở chế độ stream. `on_text` được gọi cho từng mẩu văn bản.
-    # Trả về (văn bản đầy đủ, danh sách tool_calls, thống kê token).
     def chat(self, messages: list[dict], tools: list[dict], on_text) -> tuple:
         payload = {
             "model": self.model,
@@ -126,10 +104,6 @@ class OllamaClient:
                 if event.get("done"):
                     stats["prompt_tokens"] = int(event.get("prompt_eval_count") or 0)
                     stats["output_tokens"] = int(event.get("eval_count") or 0)
-                    # "length" nghĩa là chạm trần num_predict. Khi model đang
-                    # dở một lời gọi công cụ, Ollama vứt cả khối: content rỗng
-                    # và tool_calls rỗng. Không ghi lại lý do này thì vòng lặp
-                    # tưởng model đã trả lời xong và kết thúc lượt tay trắng.
                     stats["done_reason"] = str(event.get("done_reason") or "")
         finally:
             response.close()

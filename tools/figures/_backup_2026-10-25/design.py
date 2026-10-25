@@ -1,25 +1,5 @@
 #!/usr/bin/env python3
-"""Thiết kế hình mới, gom Low / Medium / High vào CHUNG một panel.
-
-    python3 tools/figures/design.py
-
-Tham khảo cách trình bày nhiều nền tảng của Wang et al., IMC'24: các khối (a)–(d)
-dùng chung một chú giải (Fig. 8), một panel gánh hai chiều thông tin bằng hai kênh
-mã hoá khác nhau (Fig. 14: màu + gạch), và dải giá trị theo nhóm (Fig. 9–10).
-
-Ở đây: MÀU = giao thức (SSH3 vàng, SSH xanh dương, Mosh xanh lá, như mọi hình
-khác); HÌNH DẠNG hoặc ĐỘ ĐẬM = điều kiện mạng. Ba kiểu:
-
-  A  wN_range       mỗi giao thức một đoạn thẳng nối Low ○ → Medium □ → High △
-                    (cloud server: ◇ không giả lập); trục y log. Đọc được cả mức và độ dốc
-                    theo suy hao trong một cái nhìn.
-  B  wN_shaded      cột nhóm; cùng màu giao thức, nhạt → đậm = Low → High.
-  C  overview_range tổng quan mọi workload: hàng = workload · kịch bản (mean gộp
-                    mọi stream), cột = cặp thiết bị, cùng mã hoá như A.
-
-Mean lấy từ chính các hàm của `workloads.py` (đã kiểm với dữ liệu thô bởi
-`verify_workloads.py`). Ghi `figures/design/`, kèm CSV các số đã vẽ.
-"""
+# Thiết kế hình mới, gom Low / Medium / High vào CHUNG một panel.
 
 from __future__ import annotations
 
@@ -36,14 +16,14 @@ from matplotlib.ticker import FixedLocator, NullLocator
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import data  # noqa: E402
-import style  # noqa: E402
-import workloads  # noqa: E402
-from style import INK, PROTOCOL_STYLE  # noqa: E402
+import data
+import style
+import workloads
+from style import INK, PROTOCOL_STYLE
 
 OUT = data.REPO / "figures" / "design"
-TEXT = 11.0                 # chữ in ra (hình rộng đúng \textwidth, không bị co)
-NUMBER = 10.0                # số trên trục
+TEXT = 11.0
+NUMBER = 10.0
 LEGEND = 11.5
 CONDITIONS = ("low", "medium", "high", "real")
 COND_LABEL = {"low": "Low", "medium": "Medium",
@@ -60,9 +40,7 @@ YLABEL = {"w1": "Command latency (ms)", "w2": "Output latency (ms)",
 WRITTEN: list[str] = []
 
 
-# --------------------------------------------------------------------------- số liệu
 def stream_table(workload: str) -> tuple[pd.DataFrame, workloads.Axis]:
-    """Mean theo từng stream; W1/W2 của agent dùng thời gian tool call."""
     if workload == "w4":
         return workloads.mean_table(workloads.w4_frames()), workloads.W4_STREAMS
     units = workloads.plot_frames(workload)
@@ -74,7 +52,6 @@ def stream_table(workload: str) -> tuple[pd.DataFrame, workloads.Axis]:
 
 
 def scenario_table() -> pd.DataFrame:
-    """Mean gộp mọi stream của từng kịch bản (như harness), cho hình tổng quan."""
     parts = []
     for workload in ("w1", "w2", "w3", "w4"):
         units = workloads.plot_frames(workload)
@@ -83,7 +60,6 @@ def scenario_table() -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True)
 
 
-# --------------------------------------------------------------------------- mã hoá
 def marker_kwargs(protocol: str, condition: str, size=6.0) -> dict:
     s = PROTOCOL_STYLE[protocol]
     face = {"white": "white", "half": style.tint(s["color"], 0.35),
@@ -115,13 +91,12 @@ def legend_handles(protocols, conditions, kind="range"):
 
 
 def two_row_legend(fig, protocols, conditions, kind="range"):
-    """Một hộp chú giải: hàng trên là giao thức (màu), hàng dưới là điều kiện mạng."""
     proto, cond = legend_handles(protocols, conditions, kind)
     blank = Line2D([], [], linestyle="none", label=" ")
     n = max(len(proto), len(cond))
     proto += [blank] * (n - len(proto))
     cond += [blank] * (n - len(cond))
-    handles = [h for pair in zip(proto, cond) for h in pair]   # cột-trước: trên/dưới
+    handles = [h for pair in zip(proto, cond) for h in pair]
     fig.legend(handles=handles, labels=[h.get_label() for h in handles],
                loc="outside upper center", ncol=n, frameon=False, fancybox=False,
                edgecolor="#9a9a9a", fontsize=LEGEND, handlelength=2.2, columnspacing=1.4,
@@ -143,7 +118,6 @@ def log_axis(ax, values):
 
 
 def group_axis(ax, axis: workloads.Axis, labels):
-    """Tên nhóm (kịch bản) dưới trục, vạch xám giữa nhóm."""
     for _, first, _ in axis.groups[1:]:
         ax.axvline(first - 0.5, color="#b0b0b0", linewidth=0.6, zorder=0)
     ax.set_xlim(-0.5, len(axis.spec.categories) - 0.5)
@@ -152,7 +126,6 @@ def group_axis(ax, axis: workloads.Axis, labels):
         ax.set_xticklabels(labels, fontsize=NUMBER)
         offset = -16
     else:
-        # Trong nhóm, cột xếp theo thứ tự stream từ trái sang phải.
         ax.set_xticks([])
         offset = -3
     for name, first, last in axis.groups:
@@ -169,7 +142,6 @@ def tick_labels(axis: workloads.Axis):
     return [SHORT.get(t, t) for t in axis.spec.category_labels]
 
 
-# --------------------------------------------------------------------------- kiểu A
 def draw_range(ax, table, axis, testbed):
     part = table[table["testbed"] == testbed]
     protocols = [p for p in data.PROTOCOLS if p in set(part["protocol"])]
@@ -195,7 +167,6 @@ def draw_range(ax, table, axis, testbed):
     return protocols, conditions
 
 
-# --------------------------------------------------------------------------- kiểu B
 def draw_shaded(ax, table, axis, testbed):
     part = table[table["testbed"] == testbed]
     protocols = [p for p in data.PROTOCOLS if p in set(part["protocol"])]
@@ -286,7 +257,6 @@ def workload_figure(workload: str, kind: str, horizontal: bool = False):
     save(fig, stem)
 
 
-# --------------------------------------------------------------------------- kiểu C
 OVERVIEW_ROWS = [("W1", s, n) for s, n in zip(data.WORKLOADS["w1"].categories,
                                               ("1 stream", "2 streams", "4 streams"))] + \
     [("W2", s, n) for s, n in zip(data.WORKLOADS["w2"].categories,
@@ -354,7 +324,6 @@ def overview(table: pd.DataFrame | None = None):
     save(fig, stem)
 
 
-# --------------------------------------------------------------------------- lưu
 def save_csv(table: pd.DataFrame, stem: Path) -> None:
     stem.parent.mkdir(parents=True, exist_ok=True)
     out = table.copy()

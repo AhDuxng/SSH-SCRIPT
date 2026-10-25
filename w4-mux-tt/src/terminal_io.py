@@ -1,4 +1,4 @@
-"""Interactive terminal reader with optional observers for a shared Mosh screen."""
+# Bộ đọc terminal tương tác, có observer tùy chọn cho màn hình Mosh dùng chung.
 
 from __future__ import annotations
 
@@ -62,7 +62,6 @@ class InteractiveEndpoint:
             return bytes(self.recent).decode("utf-8", errors="replace")
 
     def clear_recent(self) -> None:
-        """Discard terminal bytes observed before a new verification phase."""
         with self.recent_lock:
             self.recent.clear()
 

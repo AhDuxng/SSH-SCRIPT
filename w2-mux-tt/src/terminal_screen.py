@@ -1,4 +1,4 @@
-"""Mô phỏng phần trạng thái VT100/xterm cần để kiểm tra màn hình Mosh W2."""
+# Mô phỏng phần trạng thái VT100/xterm cần để kiểm tra màn hình Mosh W2.
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import threading
 
 
 class TerminalScreen:
-    """Áp dụng text và cursor sequence vào một viewport cố định."""
 
     def __init__(self, rows: int, columns: int):
         self.rows = rows
@@ -22,13 +21,11 @@ class TerminalScreen:
         self.revision = 0
         self.lock = threading.RLock()
 
-    # Áp dụng một chuỗi terminal đã giải mã UTF-8.
     def feed(self, text: str) -> None:
         with self.lock:
             for character in text:
                 self._feed_character(character)
 
-    # Trả các hàng đang nhìn thấy, giữ newline để khớp payload chuẩn.
     def visible_lines(self) -> tuple[bytes, ...]:
         with self.lock:
             return tuple(
@@ -37,11 +34,9 @@ class TerminalScreen:
                 if any(character != " " for character in line)
             )
 
-    # Trả các hàng bắt đầu bằng một trong các tiền tố cần theo dõi.
     def rows_with_prefixes(
         self, prefixes: tuple[str, ...]
     ) -> list[tuple[int, str, bytes]]:
-        """Quét viewport theo tiền tố; chỉ hàng khớp phần đầu mới ghép đầy đủ."""
         if not prefixes:
             return []
         width = max(len(item) for item in prefixes)
@@ -56,7 +51,6 @@ class TerminalScreen:
                         break
         return output
 
-    # Trả phiên bản màn hình để phát hiện trạng thái đã ổn định.
     def current_revision(self) -> int:
         with self.lock:
             return self.revision
@@ -255,4 +249,3 @@ class TerminalScreen:
                 self.screen[self.row][column] = " "
             for row in range(self.row + 1, self.rows):
                 self.screen[row] = [" "] * self.columns
-

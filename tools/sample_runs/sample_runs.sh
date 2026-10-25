@@ -1,28 +1,6 @@
 #!/usr/bin/env bash
-# Các lần chạy bổ sung NGẮN cho bài báo (08/10/2026). Chỉ để lấy số liệu minh chứng,
-# không thay số liệu chính.
-#
-# Chạy TRÊN MÁY CLIENT của đường đo, trong ~/SSH-SCRIPT, sau khi đã chép config:
-#   ENV=experiment_envs/pi-100.72.249.11_to_pc-192.168.2.101
-#   for w in w2 w3; do cp "$ENV/$w-mux-tt.env" "$w-mux-tt/config.env"; done
-#
-# Lệnh con:
-#   qlog  <profile...>   W2-S4, SSH3, 4 trial x 10 lần truyền/channel, qlog ở client và server
-#   qlog-real            như trên nhưng KHÔNG đặt netem (dùng cho đường Internet thật)
-#   cpu   [profile]      W2-S1, SSH rồi SSH3, đọc /proc/stat và CPU tiến trình ở hai đầu
-#   echo  [profile]      W3-I1, SSH, Vim rồi Nano, 1 trial, tcpdump ở client
-#   clear                gỡ netem ở hai đầu
-#
-# Biến môi trường:
-#   LABEL       thư mục kết quả của đường đo trong mỗi workload (mặc định pi_runs_LAN)
-#   PROBE_PORT  cổng UDP của ssh3-server có qlog (mặc định 4433)
-#   QLOG_SCENARIO  kịch bản W2 cho qlog (mặc định W2-S4 -> qlog/; W2-S1 -> qlog_s1/, W2-S2 -> qlog_s2/)
-#
-# An toàn:
-#   - Không lưu và không đọc mật khẩu. Mỗi khi sudo hỏi, bạn tự gõ.
-#   - Không sửa set_network.sh (chỉ gọi nó, và chép nguyên bản sang /tmp của server).
-#   - Không ghi vào stream_mux/bin/.
-#   - Không ghi đè kết quả cũ: dừng lại nếu thư mục đích đã tồn tại.
+# Các lần chạy bổ sung ngắn cho bài báo (08/10/2026), chỉ để lấy số liệu minh chứng.
+
 set -euo pipefail
 
 export PATH="$PATH:/usr/sbin:/sbin"
@@ -53,7 +31,7 @@ RPATH='PATH="$PATH:/usr/sbin:/sbin";'
 remote() { ssh "${SSH_OPTS[@]}" "$SRV" "$RPATH $*"; }
 remote_tty() { ssh -t "${SSH_OPTS[@]}" "$SRV" "$RPATH $*"; }
 
-net_both() {   # $1 = low|medium|high|clear
+net_both() {
   echo "[net] $1 ở client ($IF_C)"
   bash ./set_network.sh "$IF_C" "$1"
   scp -q "${SSH_OPTS[@]}" set_network.sh "$SRV:/tmp/set_network.sh"
@@ -61,17 +39,17 @@ net_both() {   # $1 = low|medium|high|clear
   remote_tty "bash /tmp/set_network.sh $IF_S $1"
 }
 
-fresh_dir() {  # dừng nếu thư mục đã tồn tại, để không ghi đè dữ liệu cũ
+fresh_dir() {
   if [[ -e "$1" ]]; then echo "[stop] $1 đã tồn tại. Đổi tên hoặc chuyển nó đi rồi chạy lại." >&2; exit 6; fi
   mkdir -p "$1"
 }
 
-probe() {      # $1 = start|stop
+probe() {
   scp -q "${SSH_OPTS[@]}" "$HERE/qlogprobe_ctl.sh" "$SRV:/tmp/qlogprobe_ctl.sh"
   remote_tty "bash /tmp/qlogprobe_ctl.sh $1 $PROBE_PORT $REMOTE_QDIR"
 }
 
-qlog_one() {   # $1 = profile hoặc real
+qlog_one() {
   local profile="$1" rc=0 scen="${QLOG_SCENARIO:-W2-S4}" sub=qlog
   [[ "$scen" == W2-S4 ]] || sub="qlog_$(tr '[:upper:]' '[:lower:]' <<<"${scen#W2-}")"
   local out="$LABEL/$sub/$1"
@@ -94,12 +72,12 @@ qlog_one() {   # $1 = profile hoặc real
   echo "[qlog] $profile xong (mã thoát run_w2 = $rc). Kết quả: w2-mux-tt/$out"
 }
 
-proc_cpu() {   # in tổng jiffies của dòng cpu trong /proc/stat: user nice system idle iowait irq softirq steal
+proc_cpu() {
   head -1 /proc/stat
 }
 SRV_CPU_CMD='head -1 /proc/stat; for u in ssh3-server ssh3; do p=$(systemctl show -p MainPID --value $u.service 2>/dev/null); [ -n "$p" ] && [ "$p" != 0 ] && { echo "ssh3pid $p $(cut -d" " -f14-17 /proc/$p/stat)"; break; }; done; p=$(pgrep -o -x sshd); [ -n "$p" ] && echo "sshdpid $p $(cut -d" " -f14-17 /proc/$p/stat)"; getconf CLK_TCK; nproc'
 
-cpu_run() {    # $1 = profile (mặc định low)
+cpu_run() {
   local profile="${1:-low}" proto
   local out="$LABEL/cpu/$profile"
   fresh_dir "w2-mux-tt/$out"
@@ -123,7 +101,7 @@ cpu_run() {    # $1 = profile (mặc định low)
   echo "[cpu] xong. Kết quả: w2-mux-tt/$out"
 }
 
-echo_run() {   # $1 = profile (mặc định low)
+echo_run() {
   local profile="${1:-low}" ed tpid
   local out="$LABEL/echo_bytes/$profile"
   [[ -f "$W3CFG" ]] || { echo "Thiếu $W3CFG" >&2; exit 2; }

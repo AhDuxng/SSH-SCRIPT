@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# Công thức băm dùng chung cho build và run. Băm phải phủ mọi thứ ảnh hưởng
-# tới binary — kể cả thuật toán chống tắc nghẽn — nếu không việc đổi
-# SSH3_CC sẽ không kích hoạt build lại và bộ số đo sẽ sai giao thức.
+# Công thức băm dùng chung cho bước build và bước chạy SSH3.
 
-# Thuật toán chống tắc nghẽn của quic-go: reno (mặc định) hoặc cubic.
 stream_mux_ssh3_cc() {
     local value="${SSH3_CC:-reno}"
     value="$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]')"
@@ -13,7 +10,6 @@ stream_mux_ssh3_cc() {
     esac
 }
 
-# In ra băm của toàn bộ patch + script chuẩn bị + lựa chọn thuật toán.
 stream_mux_patch_hash() {
     local shared_dir="$1" cc
     cc="$(stream_mux_ssh3_cc)" || return 2

@@ -1,3 +1,5 @@
+# Kiểm thử hàm tổng hợp độ trễ W3.
+
 import sys
 import unittest
 from pathlib import Path

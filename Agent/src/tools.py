@@ -1,12 +1,4 @@
-"""Ba công cụ mà agent được phép dùng.
-
-Cố ý chỉ có ba, và mô tả của chúng cố ý ngắn. Mỗi định nghĩa tool đều nằm trong
-system prompt gửi đi **mỗi lượt**, nên thêm một tool là thêm token phải xử lý
-lại ở mọi lần gọi. Trên máy không có GPU, đó là chi phí thật.
-
-Mọi đường dẫn bị ràng vào thư mục làm việc. Agent chạy không có người giám sát
-nên nó không được phép đọc hay ghi ra ngoài thư mục của vai trò mình.
-"""
+# Ba công cụ mà agent được phép dùng.
 
 from __future__ import annotations
 
@@ -19,10 +11,9 @@ MAX_OUTPUT_CHARS = 4000
 
 
 class ToolError(Exception):
-    """Lỗi do agent dùng sai công cụ; trả về cho model để nó tự sửa."""
+    pass
 
 
-# Định nghĩa gửi cho model. Giữ mô tả ngắn nhất có thể mà vẫn rõ nghĩa.
 SCHEMAS = [
     {
         "type": "function",
@@ -69,13 +60,11 @@ TOOL_NAMES = tuple(item["function"]["name"] for item in SCHEMAS)
 
 
 class Toolbox:
-    """Thi hành công cụ, ràng mọi đường dẫn vào một thư mục gốc."""
 
     def __init__(self, root: str, command_timeout: float = 60.0):
         self.root = pathlib.Path(root).resolve()
         self.command_timeout = command_timeout
 
-    # Giải đường dẫn và từ chối mọi thứ nằm ngoài thư mục gốc.
     def _resolve(self, path: str) -> pathlib.Path:
         if not path or not str(path).strip():
             raise ToolError("path trống")
@@ -92,9 +81,6 @@ class Toolbox:
             ) from None
         return resolved
 
-    # Liệt kê tệp trong thư mục làm việc. Model nhỏ không đoán được nó đang
-    # đứng ở đâu; thiếu danh sách này nó bịa ra tên tệp rồi làm việc trên tệp
-    # rỗng do chính nó tạo (đã quan sát: đọc log.txt, touch log.txt, báo DONE).
     def list_files(self) -> list[str]:
         try:
             return sorted(item.name for item in self.root.iterdir() if item.is_file())
@@ -104,8 +90,6 @@ class Toolbox:
     def read_file(self, path: str) -> str:
         target = self._resolve(path)
         if not target.is_file():
-            # Kèm danh sách tệp thật để model tự sửa ngay trong lượt này thay
-            # vì đi tiếp với giả định sai.
             have = ", ".join(self.list_files()) or "(rỗng)"
             raise ToolError(f"không có tệp {path}; thư mục này có: {have}")
         data = target.read_bytes()[:MAX_READ_BYTES]
@@ -136,7 +120,6 @@ class Toolbox:
         out = (done.stdout + done.stderr).strip()
         return f"exit={done.returncode}\n{out[:MAX_OUTPUT_CHARS]}"
 
-    # Gọi một công cụ theo tên; mọi lỗi được biến thành văn bản cho model đọc.
     def call(self, name: str, arguments: dict) -> tuple[bool, str]:
         arguments = arguments if isinstance(arguments, dict) else {}
         try:

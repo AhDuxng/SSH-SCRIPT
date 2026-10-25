@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Điều phối toàn bộ ma trận thí nghiệm W2."""
+# Điều phối toàn bộ ma trận thí nghiệm W2.
 
 from __future__ import annotations
 
@@ -27,7 +27,6 @@ from stream_adapter import open_direct_w2_connection
 from trial import run_trial
 
 
-# Đọc và kiểm tra manifest payload đã tạo.
 def load_payloads(payload_dir: Path) -> list[dict]:
     manifest_path = payload_dir / "manifest.json"
     if not manifest_path.exists():
@@ -62,7 +61,6 @@ def load_payloads(payload_dir: Path) -> list[dict]:
     return payloads
 
 
-# Đọc cấu hình, chạy trial và ghi toàn bộ kết quả.
 def main() -> int:
     config_path = sys.argv[1] if len(sys.argv) > 1 else "config.env"
     settings = load_settings(config_path)
@@ -92,10 +90,7 @@ def main() -> int:
         flush=True,
     )
 
-    # Bộ đếm mạng: bật mặc định, tắt được khi bàn đo không có netem.
     collect_counters = settings.flag("COLLECT_NETWORK_COUNTERS", True)
-    # Rỗng nghĩa là tự dò interface theo tuyến tới máy đích; hai đầu
-    # thường có tên khác nhau (eth0 trên Pi, enp1s0 trên PC).
     netem_iface = settings.text("NETEM_IFACE", "")
 
     result_dir = plan.result_dir
@@ -203,8 +198,6 @@ def main() -> int:
             "S2/S4 are concurrent processes in one terminal session"
         ),
     }
-    # Bằng chứng về binary thực sự phục vụ lần chạy này: bộ kết quả tự
-    # chứng minh nó được đo bằng thuật toán nào, không phải suy luận sau.
     metadata["congestion_control_requested"] = settings.text("SSH3_CC", "reno")
     metadata["qlog_enabled"] = settings.flag("SSH3_QLOG", False)
     metadata["network_counters"] = {
@@ -231,7 +224,6 @@ def main() -> int:
             f"trial={trial['trial_id']} streams={trial['stream_count']}",
             flush=True,
         )
-        # Chụp bộ đếm trước và sau trial, ngoài khoảng đo.
         server_host = cfg.get("SERVER_HOST", "")
         before_local: dict = {}
         before_remote: dict = {}

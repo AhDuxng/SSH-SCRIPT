@@ -1,3 +1,5 @@
+# Kiểm thử nạp và đánh số probe text W3.
+
 import hashlib
 import sys
 import tempfile

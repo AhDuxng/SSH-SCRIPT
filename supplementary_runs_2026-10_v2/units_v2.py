@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
-"""Danh sách "đơn vị" (thí nghiệm × profile × đường) và các ô dự kiến của mỗi đơn vị.
+# Danh sách "đơn vị" (thí nghiệm × profile × đường) và các ô dự kiến của mỗi đơn vị.
 
-    python3 units_v2.py <path_label|agent> <file danh sách run_info.json đã có>  -> in thư mục các đơn vị ĐÃ ĐỦ
-
-collect_v2.sh chỉ kéo về Mac những đơn vị đã đủ mọi ô, để không kéo dữ liệu dở dang.
-"""
 import sys
 
 W2 = ["W2-S1", "W2-S2", "W2-S4"]
@@ -42,7 +38,7 @@ def main() -> int:
     done = {line.strip().lstrip("./").removesuffix("/run_info.json") for line in open(listing) if line.strip()}
     for name, cells in units(path).items():
         if all(c in done for c in cells):
-            for c in cells:          # in từng ô để rsync --files-from kéo đúng phần đã đủ
+            for c in cells:
                 print(c)
     return 0
 

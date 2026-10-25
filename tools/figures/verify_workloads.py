@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""Kiểm độc lập bộ hình `workloads.py`: tính lại mọi mean từ dữ liệu thô.
-
-    python3 tools/figures/verify_workloads.py
-
-Không dùng pandas hay mã vẽ: đọc CSV bằng module `csv`, gom theo
-thiết bị · điều kiện · giao thức · kịch bản#stream rồi so với CSV đi kèm hình.
-Thoát mã 1 nếu lệch.
-"""
+# Kiểm độc lập bộ hình `workloads.py`: tính lại mọi mean từ dữ liệu thô.
 
 from __future__ import annotations
 
@@ -22,7 +15,7 @@ TOL = 0.0051
 PROFILES = ("low", "medium", "high")
 SCRIPT = {"pi-pi": ("pi_runs", PROFILES), "pi-pc-lan": ("pi_runs_LAN", PROFILES),
           "pi-aws": ("pi_runs_server", ("real",))}
-FILES = {  # tệp script, tệp agent, cột giá trị, cột stream
+FILES = {
     "w1": ("samples.csv", "w1_streams.csv", "latency_ms", "stream_index"),
     "w2": ("transfers.csv", "w2_transfers.csv", "completion_latency_ms", "stream_index"),
     "w3": ("keystrokes.csv", "w3_keystrokes.csv", "latency_ms", "stream_role"),
@@ -103,7 +96,6 @@ def check_streams(workload):
             stream = int(unit[stream_col].rsplit("_", 1)[-1])
             groups[(testbed, condition, unit["protocol"], f"{unit['scenario']}#{stream}")].append(value)
     if workload in ("w1", "w2"):
-        # Agent W1/W2 use tool-call time, verified separately below.
         groups = {k: g for k, g in groups.items() if k[0] != "agent"}
     compare(table, groups, name)
     for key, row in table.items():
@@ -111,7 +103,6 @@ def check_streams(workload):
 
 
 def check_w1_tool_call():
-    """Thời gian tool call theo stream = t_tool − (stream cuối xong − stream này xong)."""
     table = keyed(FIG / "w1-fig" / "w1_tool_call_mean_agent_pc_to_pi_lan.csv")
     groups = defaultdict(list)
     for condition in PROFILES:
@@ -143,7 +134,6 @@ def check_w1_tool_call():
 
 
 def check_w2_tool_call():
-    """Recompute W2 tool-call time from raw CSVs without the plotting code."""
     table = keyed(FIG / "w2-fig" / "w2_tool_call_mean_agent_pc_to_pi_lan.csv")
     groups = defaultdict(list)
     for condition in PROFILES:
@@ -186,7 +176,6 @@ def check_w2_tool_call():
 
 
 def check_w4_streams():
-    """W4 gộp: stream gõ phím (độ trễ phím) và stream tải nền (thao tác hoàn tất)."""
     table = keyed(FIG / "w4-fig" / "w4_streams_mean.csv")
     groups = defaultdict(list)
     for testbed, condition, path in sources("w4", "keystrokes.csv", "w4_keystrokes.csv"):
@@ -221,7 +210,6 @@ def check_burst_streams():
 
 
 def check_heatmap():
-    """Mỗi ô heatmap phải trùng đúng ô tương ứng trong CSV của hình workload (đã kiểm với thô)."""
     heat = rows(FIG / "heatmap" / "streams_workloads_testbeds_mean.csv")
     check(len(heat) == 59 * 10, f"heatmap: {len(heat)} ô, cần 590")
     sources = {"W1": [FIG / "w1-fig" / "w1_streams_mean.csv",
@@ -247,7 +235,6 @@ def check_heatmap():
 
 
 def check_delta():
-    """ΔM của mean gộp mọi stream: tính lại từ dữ liệu thô (script, ba cặp thiết bị)."""
     table = rows(FIG / "heatmap" / "ssh3_vs_ssh_mean_testbeds.csv")
     check(len(table) == 2 * 3 * 3 * 4 + 3 * 4, f"ΔM: {len(table)} dòng, cần 84")
     means = {}
@@ -272,13 +259,12 @@ def check_delta():
 
 
 def check_rates():
-    """Hoàn thành và đầy đủ, gộp mọi kịch bản và stream: đếm lại từ dữ liệu thô."""
     table = {(r["workload"], r["testbed"], r["condition"], r["protocol"]): r
              for r in rows(FIG / "reliability" / "completion_rate.csv")}
     check(rows(FIG / "reliability" / "output_completeness.csv") ==
           [r for r in rows(FIG / "reliability" / "completion_rate.csv") if r["workload"] == "W2"],
           "CSV độ đầy đủ phải đúng các dòng W2 của CSV hoàn thành")
-    counts = defaultdict(lambda: [0, 0, 0, 0])   # n, hoàn thành, kiểm được, đầy đủ
+    counts = defaultdict(lambda: [0, 0, 0, 0])
     for workload, (name, agent_name, _, _) in FILES.items():
         for testbed, condition, path in sources(workload, name, agent_name):
             for unit in rows(path):

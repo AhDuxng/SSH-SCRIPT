@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
-"""Hình W2 theo kích thước burst của tbf (4, 8, 16 KB), profile high.
-
-    python3 tools/figures/burst.py
-
-Dữ liệu: `w2-mux-tt/pi_runs_reno/{4kb,8kb,16kb}/high`. Các lần chạy này dùng
-cặp Pi ↔ Pi (192.168.1.201 → 192.168.1.202), SSH3 Reno, cùng binary SSH3 với
-dữ liệu chính; biến duy nhất đổi giữa các thư mục là BURST trong
-`set_network.sh`. metadata.json không ghi burst, nên nhãn burst lấy theo tên
-thư mục (xem `w2-mux-tt/BURST_ANALYSIS.md`).
-
-Kết quả ghi vào `figures/w2-fig/burst/`, ba hình chính chép sang `figures/paper/`.
-"""
+# Hình W2 theo kích thước burst của tbf (4, 8, 16 KB), profile high.
 
 from __future__ import annotations
 
@@ -24,10 +13,10 @@ import matplotlib.pyplot as plt
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import charts  # noqa: E402
-import data  # noqa: E402
-import style  # noqa: E402
-from style import INK, PROTOCOL_STYLE, STAT_LABELS  # noqa: E402
+import charts
+import data
+import style
+from style import INK, PROTOCOL_STYLE, STAT_LABELS
 
 BURSTS = ("4kb", "8kb", "16kb")
 BURST_LABELS = ("4 KB", "8 KB", "16 KB")
@@ -70,18 +59,12 @@ def save_fig(fig, stem: Path) -> None:
 def completion_stats() -> pd.DataFrame:
     frame = read("transfers.csv")
     frame["value"] = pd.to_numeric(frame["completion_latency_ms"], errors="coerce")
-    # Như harness: lượt truyền thiếu nội dung (Mosh, 6–8 %) không có thời gian hoàn tất.
     frame.loc[frame["status"] != "completed", "value"] = np.nan
     table = data.summary_table(frame, keys=("burst", "protocol", "scenario"))
     return _order(table)
 
 
 def loss_events() -> pd.DataFrame:
-    """Gói netem loại ở phía server (bên gửi payload) trên mỗi lượt truyền, theo trial.
-
-    netem rút thăm loss một lần cho mỗi skb, nên số gói bị loại chính là số sự
-    kiện mất gói mà bên gửi phải khôi phục.
-    """
     counters = read("network_counters.csv")
     dropped = counters[(counters["side"] == "server") &
                        (counters["counter"] == "tc.netem.dropped")]
@@ -104,7 +87,6 @@ def _order(table: pd.DataFrame) -> pd.DataFrame:
 
 
 def bars_by_scenario(table: pd.DataFrame, stat: str, ylabel: str, headroom=1.5):
-    """Ba panel 1/2/4 stream; trục x là burst; mỗi nhóm là các giao thức."""
     protocols = [p for p in data.PROTOCOLS if p in set(table["protocol"])]
     fig, axes = plt.subplots(1, 3, figsize=(style.DOUBLE_COLUMN, 2.75), sharey=True)
     every = {(r.protocol, r.burst): None for r in table.itertuples()}
@@ -135,7 +117,6 @@ def relative_change(table: pd.DataFrame) -> pd.DataFrame:
 
 
 def relative_lines(change: pd.DataFrame):
-    """(SSH3 − SSH)/SSH theo burst; dưới 0 là SSH3 nhanh hơn."""
     fig, axes = plt.subplots(1, 3, figsize=(style.DOUBLE_COLUMN, 2.75), sharey=True)
     x = np.arange(len(BURSTS))
     finite = change["change_pct"].abs().max()

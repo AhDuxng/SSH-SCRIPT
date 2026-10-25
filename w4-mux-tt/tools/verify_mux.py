@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify W4's one-connection transport topology from stream audit evidence."""
+# Xác minh topology một connection của W4 từ bằng chứng stream audit.
 
 from __future__ import annotations
 
@@ -48,9 +48,6 @@ def main() -> int:
             continue
         if trial["connection_valid"] != "1" or trial["socket_count"] != "1":
             errors.append(f"{trial['trial_id']}: invalid connection/socket evidence")
-            # A trial that never opened cannot possibly produce a final editor
-            # file or meaningful stream IDs.  Avoid reporting those downstream
-            # consequences as independent verification failures.
             continue
         if len(measured_streams) != count:
             errors.append(

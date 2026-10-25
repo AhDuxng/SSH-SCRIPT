@@ -1,15 +1,5 @@
 #!/usr/bin/env python3
-"""Hình cho kịch bản AI_Agent_terminal: agent trên PC tự nối tới Pi để làm W1–W4.
-
-    python3 tools/figures/agent.py
-
-Dữ liệu: `AI_Agent_terminal/results/{low,medium,high}/{w1,w2,w3,w4}/`.
-Client là pc1 (agent + Ollama qwen2.5:3b), server là Pi 192.168.2.100, LAN có
-dây với netem low/medium/high ở hai đầu. Mỗi tool call là một vòng nối → làm →
-ngắt; W1-S1 dùng client gốc, còn lại đi qua `mux`.
-
-Ghi vào `figures/agent/`; bảy hình chính chép sang `figures/paper/` (fig16–fig22).
-"""
+# Hình cho kịch bản AI_Agent_terminal: agent trên PC tự nối tới Pi để làm W1–W4.
 
 from __future__ import annotations
 
@@ -24,10 +14,10 @@ from matplotlib.patches import Patch
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import charts  # noqa: E402
-import data  # noqa: E402
-import style  # noqa: E402
-from style import INK, PROFILE_LABELS, PROTOCOL_STYLE  # noqa: E402
+import charts
+import data
+import style
+from style import INK, PROFILE_LABELS, PROTOCOL_STYLE
 
 ROOT = data.REPO / "AI_Agent_terminal" / "results-new-pc"
 OUT = data.REPO / "figures" / "agent"
@@ -35,7 +25,7 @@ PAPER = data.REPO / "figures" / "paper"
 WORKLOADS = ("w1", "w2", "w3", "w4")
 WRITTEN: list[str] = []
 
-NATIVE = {  # tệp, cột độ trễ, đơn vị đo của workload gốc
+NATIVE = {
     "w1": ("w1_streams.csv", "latency_ms"),
     "w2": ("w2_transfers.csv", "completion_latency_ms"),
     "w3": ("w3_keystrokes.csv", "latency_ms"),
@@ -43,11 +33,10 @@ NATIVE = {  # tệp, cột độ trễ, đơn vị đo của workload gốc
 }
 NATIVE_YLABEL = {"w1": "W1 command\nlatency (ms)", "w2": "W2 output\nlatency (ms)",
                  "w3": "W3 keystroke\nlatency (ms)", "w4": "W4 keystroke\nlatency (ms)"}
-# W1-S1 chạy client gốc ssh/ssh3/mosh nên không có độ trễ theo stream của W1.
 W1_MUX = data.Workload("w1mux", "", "", ("W1-S2", "W1-S4"), ("2 streams", "4 streams"),
                        "command")
 
-PHASES = (  # pha của một tool call, theo connections.csv
+PHASES = (
     ("setup", "Session setup", "#4d4d4d", ""),
     ("work", "Workload", "#bdbdbd", ""),
     ("close", "Teardown", "#8c8c8c", "...."),
@@ -71,7 +60,6 @@ def read(workload: str, name: str) -> pd.DataFrame:
 
 
 def ok_calls(workload: str) -> pd.DataFrame:
-    """Tool call đã chạy xong và không bị từ chối (lệnh lạ không được chạy)."""
     calls = read(workload, "calls.csv")
     calls = calls[(calls["status"] == "completed") & (calls["rejected"] == 0)].copy()
     calls["value"] = pd.to_numeric(calls["t_tool_ms"], errors="coerce")
@@ -113,7 +101,6 @@ def save_fig(fig, stem: Path) -> None:
 
 
 def phase_table(workload: str) -> pd.DataFrame:
-    """Trung bình từng pha trên mỗi tool call; phần còn lại = t_tool − các pha đo được."""
     calls = ok_calls(workload)
     conns = read(workload, "connections.csv")
     joined = calls.merge(conns[["profile", "session_tag", "call_no", "open_ms", "setup_ms",
@@ -150,7 +137,6 @@ def session_table(workload: str) -> pd.DataFrame:
 
 
 def stacked_rows(tables, specs, parts, ylabels, total_column="total"):
-    """Hàng = workload, cột = profile; mỗi cột chồng các phần, viền theo giao thức."""
     rows = len(tables)
     fig, grid = plt.subplots(rows, 3, figsize=(style.DOUBLE_COLUMN, 2.15 * rows + 0.55),
                              squeeze=False)
@@ -174,7 +160,6 @@ def stacked_rows(tables, specs, parts, ylabels, total_column="total"):
                         height = float(row[key])
                         if height <= 0:
                             continue
-                        # Gạch lấy màu viền, nên viền phần có gạch phải là xám để thấy.
                         ax.bar(x, height, slot * 0.94, bottom=bottom, facecolor=color,
                                hatch=hatch, edgecolor="#8c8c8c" if hatch else "white",
                                linewidth=0.4 if hatch else 0.6, zorder=2)
@@ -222,11 +207,7 @@ def w4_completion() -> pd.DataFrame:
     return ordered(pd.DataFrame(rows))
 
 
-# Độ trễ theo TỪNG STREAM trong một kết nối nhiều stream, đơn vị đo gốc W1–W3.
-# Mỗi cột là một stream vật lý của kịch bản 2 hoặc 4 stream; cùng dữ liệu với
-# fig19 nhưng không gộp, để thấy các stream chung một kết nối có được phục vụ
-# đều không. W1-S1 chạy client gốc nên W1 chỉ có S2/S4.
-PER_STREAM = {  # tệp, cột độ trễ, cột chỉ số stream, kịch bản 2 và 4 stream
+PER_STREAM = {
     "w1": ("w1_streams.csv", "latency_ms", "stream_index", "W1-S2", "W1-S4"),
     "w2": ("w2_transfers.csv", "completion_latency_ms", "stream_index", "W2-S2", "W2-S4"),
     "w3": ("w3_keystrokes.csv", "latency_ms", "stream_role", "W3-I2", "W3-I4"),
@@ -352,8 +333,6 @@ def main() -> int:
     save_fig(charts.bars_rows(list(zip(native_tables, native_specs, native_ylabels)), "mean"),
              PAPER / "fig19_agent_native_mean")
 
-    # Một hình cho mỗi workload, cùng kiểu fig1–fig4: độ trễ theo định nghĩa gốc
-    # bên trong tool call. W1 chỉ có 2 và 4 stream (W1-S1 chạy client gốc).
     single_ylabel = {"w1": "Command latency (ms)", "w2": "Output latency (ms)",
                      "w3": "Keystroke latency (ms)", "w4": "Keystroke latency (ms)"}
     for number, (workload, table, spec) in enumerate(

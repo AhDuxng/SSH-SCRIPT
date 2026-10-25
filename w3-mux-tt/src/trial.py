@@ -1,4 +1,4 @@
-"""Thi hành một trial W3 trên đúng một connection."""
+# Thi hành một trial W3 trên đúng một connection.
 
 from __future__ import annotations
 
@@ -161,7 +161,6 @@ def key_row(
 
 
 def print_live_key(cfg: dict, row: dict):
-    """In một dòng đo ngay khi mẫu hoàn tất, kể cả khi các thread chạy đồng thời."""
     if not cfg_bool(cfg, "LIVE_PROGRESS", "1"):
         return
     every = int(cfg.get("LIVE_PROGRESS_EVERY", "1"))
@@ -203,8 +202,6 @@ def measure_direct(cfg, trial, roles, endpoints, probe):
         endpoint = endpoints[role]
         stream = endpoint.raw_stream
         for item in probe.items():
-            # Tương đương drain_pending_output() của w3_minimal: reader nền
-            # phải xử lý xong repaint cũ trước khi chụp cursor cho phím mới.
             endpoint.wait_quiet(quiet_seconds=0.02, timeout=0.20)
             try:
                 barrier.wait(timeout=timeout + 2.0)
@@ -220,8 +217,6 @@ def measure_direct(cfg, trial, roles, endpoints, probe):
             endpoint.screen.clear_history()
             before = endpoint.snapshot()
             try:
-                # Barrier pha hai giữ khoảng snapshot → send ngắn và cân bằng
-                # cho mọi stream, không để stream nhanh chờ stream đang drain.
                 barrier.wait(timeout=timeout + 2.0)
             except threading.BrokenBarrierError as exc:
                 row = key_row(
@@ -262,25 +257,19 @@ def measure_direct(cfg, trial, roles, endpoints, probe):
 
 
 def refresh_editors(editor: str, endpoints: list[InteractiveEndpoint], shared=False):
-    """Đưa editor về đầu buffer và repaint ngoài khoảng thời gian đo."""
     targets = endpoints[:1] if shared else endpoints
     for endpoint in targets:
         if editor == "vim":
-            # Normal mode -> first line/column -> redraw -> insert mode.
             endpoint.send(b"\x1bgg0\x0ci")
         else:
-            # Nano uses row 0 for its title; Ctrl-A puts the edit cursor at
-            # column zero after Ctrl-L has requested a complete repaint.
             endpoint.send(b"\x0c\x01")
 
 
 def editor_origin(editor: str) -> tuple[int, int]:
-    """Return the expected empty-buffer cursor cell in a direct terminal."""
     return (0, 0) if editor == "vim" else (1, 0)
 
 
 def _wait_direct_editor_origins(cfg, editor, roles, endpoints):
-    """Require every direct editor cursor and screen state to be stable."""
     timeout = float(cfg.get("EDITOR_CURSOR_READY_TIMEOUT_SECONDS", "3.0"))
     stable_seconds = float(cfg.get("EDITOR_CURSOR_STABLE_SECONDS", "0.20"))
     expected = editor_origin(editor)
@@ -326,7 +315,6 @@ def _wait_direct_editor_origins(cfg, editor, roles, endpoints):
 
 
 def synchronize_direct_editors(cfg, editor, roles, endpoints):
-    """Repaint and verify direct editors before any measured key is sent."""
     retries = int(cfg.get("EDITOR_CURSOR_REFRESH_RETRIES", "1"))
     last_error = None
     for attempt in range(retries + 1):
@@ -348,7 +336,6 @@ def synchronize_direct_editors(cfg, editor, roles, endpoints):
 
 
 def discard_editors(editor: str, endpoints: list[InteractiveEndpoint], shared=False):
-    """Thoát không lưu ngoài khoảng đo, tương đương cleanup của w3_minimal."""
     targets = endpoints[:1] if shared else endpoints
     for endpoint in targets:
         try:

@@ -1,4 +1,4 @@
-"""Tách dấu mốc khỏi output của lệnh gửi trực tiếp."""
+# Tách dấu mốc khỏi output của lệnh gửi trực tiếp.
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ START_PATTERN = re.compile(rb"__W1TT_START__:([0-9a-f]{24})")
 DONE_PATTERN = re.compile(rb"__W1TT_DONE__:([0-9a-f]{24}):(-?[0-9]+)")
 
 
-# Tạo dòng Bash chứa lệnh thật và hai dấu mốc đo.
 def build_direct_line(command: str, token: str, background: bool) -> bytes:
     body = (
         "printf '\\n__W1TT_%s__:%s\\n' START '" + token + "'; "
@@ -29,7 +28,6 @@ def build_direct_line(command: str, token: str, background: bool) -> bytes:
 
 @dataclass(frozen=True)
 class MarkerEvent:
-    """Biểu diễn dấu bắt đầu, output hoặc dấu hoàn thành."""
 
     kind: str
     token: str = ""
@@ -39,11 +37,9 @@ class MarkerEvent:
 
 @dataclass
 class MarkerDecoder:
-    """Tách từng dòng terminal và nhận diện dấu mốc W1 trực tiếp."""
 
     pending: bytes = b""
 
-    # Nhận thêm byte và trả về các sự kiện hoàn chỉnh.
     def feed(self, chunk: bytes) -> list[MarkerEvent]:
         cleaned = ANSI_ESCAPE.sub(b"", chunk).replace(b"\r\n", b"\n")
         cleaned = cleaned.replace(b"\r", b"\n")

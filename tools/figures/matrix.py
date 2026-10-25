@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
-"""Ma trận độ trễ mean của TỪNG STREAM, mọi kịch bản, mọi cặp thiết bị.
-
-    python3 tools/figures/matrix.py
-
-Hàng: workload · giao thức · kịch bản · stream (W4 chỉ đo phím trên stream
-tương tác). Cột: ba cặp thiết bị của `testbeds.py` theo từng điều kiện mạng,
-cộng kịch bản AI agent (PC → Pi, `AI_Agent_terminal/results`). Ô không có dữ
-liệu ghi N/A: Mosh chỉ có một stream, W4 không có Mosh, agent W1-S1 chạy client
-gốc nên chỉ có thời gian cả tool call (gồm dựng phiên): ô đó ghi số đó, in nghiêng, dấu †.
-
-Ghi `figures/paper/fig25_stream_latency_matrix.{pdf,png,csv}`.
-"""
+# Ma trận độ trễ mean của TỪNG STREAM, mọi kịch bản, mọi cặp thiết bị.
 
 from __future__ import annotations
 
@@ -25,12 +14,12 @@ from matplotlib.colors import LogNorm
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import agent  # noqa: E402
-import charts  # noqa: E402
-import data  # noqa: E402
-import style  # noqa: E402
-import testbeds  # noqa: E402
-from style import INK, PROFILE_SHORT, PROTOCOL_STYLE  # noqa: E402
+import agent
+import charts
+import data
+import style
+import testbeds
+from style import INK, PROFILE_SHORT, PROTOCOL_STYLE
 
 STEM = data.REPO / "figures" / "paper" / "fig25_stream_latency_matrix"
 STREAM_COLUMN = {"w1": "stream_index", "w2": "stream_index", "w3": "stream_role",
@@ -59,8 +48,6 @@ def cells() -> pd.DataFrame:
         frames.append(native[["profile", "protocol", "scenario", "stream", "value"]]
                       .rename(columns={"profile": "condition"})
                       .assign(testbed="agent", workload=workload.upper()))
-    # W1-S1 của agent chạy client gốc (`ssh host 'lệnh'`), nên chỉ có thời gian cả
-    # tool call (khởi động client → nối → lệnh → ngắt). Ghi vào ma trận, đánh dấu †.
     calls = agent.ok_calls("w1")
     calls = calls[calls["scenario"] == "W1-S1"]
     frames.append(calls[["profile", "protocol", "scenario", "value"]]
@@ -116,7 +103,6 @@ def draw(table: pd.DataFrame):
                     text.set_fontstyle("italic")
     ax.tick_params(axis="y", labelsize=7)
     ax.tick_params(axis="x", labelsize=7.5)
-    # Ranh giới workload (ngang) và cặp thiết bị (dọc), nhãn nhóm ở trên và bên trái.
     starts = [i for i in range(len(rows)) if i == 0 or rows[i][0] != rows[i - 1][0]]
     for i in starts[1:]:
         ax.axhline(i - 0.5, color=INK, linewidth=0.9)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Chạy TRÊN MAC: in tiến độ AI agent trên PC mới và kéo về results-new-pc/ CHỈ những profile đã đủ w1–w4.
-#   SSHPW=<mật khẩu netpc> bash collect_new_pc.sh      (mật khẩu chỉ dùng qua SSH_ASKPASS, không ghi ra đĩa)
+
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT

@@ -1,24 +1,5 @@
 #!/usr/bin/env python3
-"""Chiến dịch "agent tự nối": `python3 agent_self/run.py <w1|w2|w3|w4> config.env`.
-
-Ma trận = `harness.experiment.build_matrix` với đúng kịch bản của workload gốc; Mosh tự bị
-loại khỏi kịch bản nhiều stream bởi `stream_mux/capability.py` (W4 không có Mosh, như gốc).
-Lịch = `build_schedule` (randomized complete blocks), 5 trial mặc định.
-
-Mỗi phiên (một agent, một prompt):
-1. Khởi động tiến trình agent, chờ nó báo `ready`.
-2. Giải phóng rồi nạp lại model (ngoài phép đo).
-3. Gửi yêu cầu, ghi `c_request` ngay trước khi ghi stdin của agent.
-4. Chờ `result`. Mỗi tool call của agent là một vòng "nối → làm → ngắt".
-
-Kết quả (nối thêm, chạy rải ngày bằng TRIAL_RANGE):
-  agents.csv       mỗi phiên: t_receive_ms, t_complete_ms, api/tool/other, độ tin cậy agent
-  calls.csv        mỗi tool call: lệnh, t_tool_ms (nối + làm + ngắt), think_ms, rc
-  llm.csv          mỗi request tới model
-  connections.csv  mỗi lần `mux` (W1-S2/S4, W2, W3, W4): open/work/close, bằng chứng multiplex
-  <wN>_*.csv       dòng số liệu theo schema GỐC của workload (độ trễ stream, transfer, phím, tải nền)
-  sessions.csv     tổng kết phiên
-"""
+# Chiến dịch "agent tự nối": `python3 agent_self/run.py <w1|w2|w3|w4> config.env`.
 
 from __future__ import annotations
 
@@ -37,13 +18,13 @@ PROJECT_DIR = HERE.parent
 REPO_DIR = PROJECT_DIR.parent
 sys.path.insert(0, str(REPO_DIR))
 
-from harness import provenance, telemetry  # noqa: E402
-from harness.experiment import (  # noqa: E402
+from harness import provenance, telemetry
+from harness.experiment import (
     DEFAULT_TRIALS_PER_CONFIGURATION, Scenario, build_matrix, build_schedule, render_matrix,
 )
-from AI_Agent_terminal import sources  # noqa: E402
-from AI_Agent_terminal.agent_self.clock import mono_ns  # noqa: E402
-from AI_Agent_terminal.agent_self.prompts import (  # noqa: E402
+from AI_Agent_terminal import sources
+from AI_Agent_terminal.agent_self.clock import mono_ns
+from AI_Agent_terminal.agent_self.prompts import (
     SYSTEM_PROMPT, answer_pattern, build_plan, build_task_prompt, sha256_template, sha256_text,
 )
 
@@ -80,7 +61,6 @@ SESSION_FIELDS = IDENTITY + (
     "unique_streams_values", "overlap_pct", "status", "note",
 )
 
-# Tên workload → (thư mục nguồn, seed gốc, kịch bản, có editor không)
 WORKLOADS = {
     "w1": ("W1", 20260811), "w2": ("W2", 20260814), "w3": ("W3", 20260817),
     "w4": ("W4", 20260819),
@@ -88,7 +68,6 @@ WORKLOADS = {
 
 
 def native_fields() -> dict:
-    """Schema GỐC của từng loại dòng số liệu, kèm khoá gắn với phiên/tool call."""
     head = ("session_tag", "call_no")
     w2, w3, w4 = sources.load("w2"), sources.load("w3"), sources.load("w4")
     return {
@@ -105,7 +84,6 @@ def native_fields() -> dict:
 
 
 def scenarios_for(workload: str) -> tuple[list, tuple, tuple]:
-    """(Scenario gốc, giao thức hợp lệ, editor) của workload."""
     if workload == "w1":
         w1 = sources.load("w1")
         return ([Scenario(n, c) for n, c in w1.constants.SCENARIOS.items()],
@@ -181,11 +159,6 @@ def llm_settings(cfg: dict) -> dict:
 
 
 def unload(llm: dict) -> None:
-    """Giải phóng model + prompt cache của Ollama trước mỗi phiên (ngoài phép đo).
-
-    Chiến dịch W1 low 2026-09-29: llama-server phình tới 11 GB (prompt cache giữ lại giữa
-    các phiên) và bị OOM killer giết hai lần. `keep_alive: 0` trả bộ nhớ, không cần sudo.
-    """
     payload = {"model": llm["model"], "keep_alive": 0}
     request = urllib.request.Request(f"{llm['base_url'].rstrip('/')}/api/generate",
                                      data=json.dumps(payload).encode(),
@@ -206,7 +179,6 @@ def unload(llm: dict) -> None:
 
 
 def warm_up(llm: dict) -> None:
-    """Nạp model và prefix cache của system prompt; ngoài phép đo."""
     payload = {"model": llm["model"], "stream": False, "keep_alive": -1,
                "messages": [{"role": "system", "content": SYSTEM_PROMPT},
                             {"role": "user", "content": "Reply with OK."}],
@@ -221,7 +193,6 @@ def warm_up(llm: dict) -> None:
 
 
 class AgentHandle:
-    """Tiến trình agent và luồng đọc sự kiện của nó."""
 
     def __init__(self, env: dict, python_bin: str):
         self.events: list[dict] = []
@@ -325,7 +296,6 @@ def run_session(cfg: dict, config_path: Path, row: dict, result_dir: Path,
     agent.kill()
     t_session = (mono_ns() - started) / 1e6
 
-    # Dòng số liệu chi tiết do `mux` ghi, gom theo loại.
     native: dict[str, list] = {}
     if mux_log.exists():
         for line in mux_log.read_text(encoding="utf-8").splitlines():
@@ -418,7 +388,6 @@ def main(argv: list[str]) -> int:
     if editors and cfg.get("AGENT_SELF_EDITORS", "").strip():
         editors = tuple(e for e in cfg["AGENT_SELF_EDITORS"].split(",") if e in editors)
     trials = int(cfg.get("TRIALS", "") or DEFAULT_TRIALS_PER_CONFIGURATION)
-    # Chỉ W1/W2 có số lệnh lặp (100); W3/W4 luôn đúng 6 dòng của probe gốc.
     total = (int(cfg["AGENT_SELF_TOTAL"])
              if cfg.get("AGENT_SELF_TOTAL", "").strip() and workload in ("W1", "W2") else None)
     run_id = cfg.get("RUN_ID") or time.strftime("%Y%m%dT%H%M%S")

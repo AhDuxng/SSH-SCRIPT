@@ -1,9 +1,4 @@
-"""Công cụ phải làm đúng việc và không được ra khỏi thư mục làm việc.
-
-Agent chạy không có người giám sát, mỗi vai trò của W5 có thư mục riêng, nên
-một công cụ đọc hay ghi ra ngoài thư mục ấy sẽ làm hỏng vai trò khác đang chạy
-song song và làm hỏng luôn phép đo.
-"""
+# Công cụ phải làm đúng việc và không được ra khỏi thư mục làm việc.
 
 from __future__ import annotations
 
@@ -15,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from tools import TOOL_NAMES, Toolbox, ToolError  # noqa: E402
+from tools import TOOL_NAMES, Toolbox, ToolError
 
 
 class SandboxTests(unittest.TestCase):

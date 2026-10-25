@@ -1,15 +1,6 @@
 #!/usr/bin/env bash
 # AI agent (AI_Agent_terminal/agent_self) theo quy chuẩn rút gọn, kèm CPU từng nhân.
-# Chạy TRÊN PC pc1 (client, có Ollama + qwen2.5:3b); máy đích là Pi 192.168.2.100 (vai trò đảo
-# ngược so với W1–W4, cùng liên kết của đường Pi->PC).
-#   bash run_agent_v2.sh [low medium high]
-#
-# Cỡ chạy (do người dùng chốt ~10 giờ cho 3 profile): TRIALS=2 mỗi cấu hình; W1/W2 20 tool call
-# mỗi phiên (AGENT_SELF_TOTAL=20); W3/W4 6 tool call (6 dòng probe, cố định).
-# Mỗi ô (profile × workload) ghi: agent/ (schema gốc của agent_self), cpu/proc_stat_{client,server}.txt,
-# snapshots/{before,after}_{client,server}.txt (nstat, tc, tcp_metrics, /proc/stat, CPU tiến trình
-# gồm cả ollama), run.log, run_info.json, và một dòng trong results/manifest.csv.
-# Không sửa mã AI_Agent_terminal hay set_network.sh. Ô đã có thì bỏ qua.
+
 set -euo pipefail
 export PATH="$PATH:/usr/sbin:/sbin"
 
@@ -53,7 +44,7 @@ snapshot() {
   remote "${SNAP_CMD//IFACE/$IF_S}" >"$1/snapshots/$2_server.txt" 2>&1 || true
 }
 
-run_cell() {   # $1 profile, $2 workload (w1..w4)
+run_cell() {
   local p="$1" wl="$2" dir="$RES/$1/$2" rc=0 start end
   if [[ -e "$dir" ]]; then log "BỎ QUA $p/$wl (đã có)"; return 0; fi
   mkdir -p "$dir/cpu"
@@ -102,8 +93,6 @@ cleanup() {
 trap cleanup EXIT
 EXTRA_ENV=()
 
-# Smoke-test trước khi chạy ~10 giờ: 1 phiên W1-S1 qua SSH ở profile low, ghi vào results_smoke/.
-# Hỏng (không có phiên completed hoặc thiếu file CPU) thì dừng ngay.
 smoke_agent() {
   local keep_res="$RES" keep_man="$MANIFEST" keep_t="$TRIALS" keep_n="$TOTAL" d
   RES="$SUPP/results_smoke/agent_$(date +%Y%m%dT%H%M%S)"; MANIFEST="$SUPP/results_smoke/manifest_agent_smoke.csv"

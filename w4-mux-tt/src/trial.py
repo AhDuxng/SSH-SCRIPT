@@ -1,4 +1,4 @@
-"""Run one W4 trial on exactly one transport connection."""
+# Thi hành một trial W4 trên đúng một connection.
 
 from __future__ import annotations
 
@@ -55,17 +55,9 @@ def editor_command(cfg, editor: str, path: str, ready_marker="") -> str:
         command = f"{shlex.quote(cfg.get('VIM_BIN', 'vim'))} -Nu NONE -n -i NONE -- {shlex.quote(path)}"
     else:
         command = f"{shlex.quote(cfg.get('NANO_BIN', 'nano'))} -w -- {shlex.quote(path)}"
-    # Validation remains on the same measured transport stream. After the
-    # editor exits, emit short hex chunks that fit even in the main Mosh pane.
-    # Use POSIX/coreutils tools instead of xxd so a separate vim-common/xxd
-    # package is not required on the server.
     final_hold = float(cfg.get("FINAL_OUTPUT_HOLD_SECONDS", "12"))
     final = (
         f"if [ -f {shlex.quote(path)} ]; then "
-        # Put every final marker in a clean, stable viewport.  This matters for
-        # Mosh, which may omit intermediate terminal states, and also prevents
-        # an editor's alternate-screen cursor position from scrolling away the
-        # first chunks before the client can reconstruct the file.
         "printf '\\033[2J\\033[H'; "
         f"od -An -v -tx1 {shlex.quote(path)} | tr -d '[:space:]' | fold -w 32 | "
         "awk '{printf \"__W4FINAL__:%06d:%s\\n\", NR, $0}'; "
@@ -163,8 +155,6 @@ def measure_interactive(cfg, trial, endpoint, probe):
 
 
 def save_editor(editor, endpoint):
-    # The final-output capture must not be polluted or evicted by editor
-    # repaint bytes accumulated during the measured workload.
     if hasattr(endpoint, "clear_recent"):
         endpoint.clear_recent()
     if editor == "vim":
@@ -186,14 +176,11 @@ FINAL_END_RE = re.compile(r"__W4FINAL_END__:(\d+)")
 
 
 def _reconstruct_final_output(texts):
-    """Reconstruct one contiguous indexed hex payload from terminal text."""
     chunks = {}
     expected_bytes = None
     for text in texts:
         for match in FINAL_CHUNK_RE.finditer(text):
             index, value = int(match.group(1)), match.group(2)
-            # Prefer a complete raw-stream chunk over a shorter partial marker
-            # that may remain in the reconstructed screen during a redraw.
             if len(value) > len(chunks.get(index, "")):
                 chunks[index] = value
         end_matches = list(FINAL_END_RE.finditer(text))
@@ -212,14 +199,11 @@ def _reconstruct_final_output(texts):
 
 
 def wait_final_output(endpoint, timeout=10.0):
-    """Reconstruct the saved probe from short marker lines on the same stream."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         with endpoint.screen.lock:
             screen_text = "\n".join("".join(row) for row in endpoint.screen.screen)
         recent_text = endpoint.recent_text() if hasattr(endpoint, "recent_text") else ""
-        # Direct streams normally preserve marker lines in recent_text. Mosh
-        # may interleave ANSI screen diffs, so also inspect reconstructed cells.
         recent_text = re.sub(
             r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))",
             "", recent_text,
@@ -245,10 +229,6 @@ def remote_cleanup(cfg, paths):
         pass
 
 
-# Trình soạn thảo kết thúc dòng cuối bằng newline theo quy ước tệp văn bản
-# POSIX. Probe đã kết thúc bằng "\n" nên buffer có thêm một dòng trống và tệp
-# lưu ra dài hơn đúng một byte. Đó là ngữ nghĩa của editor, không phải sai
-# lệch của transport, nên vẫn tính là khớp.
 def probe_saved_ok(file_bytes, expected: bytes) -> bool:
     return file_bytes == expected or file_bytes == expected + b"\n"
 

@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Vẽ hình W2 từ bảng tổng hợp đã xử lý.
-
-Script này chỉ đọc `scenario_summary.csv` và `stream_summary.csv`; nó không
-biết gì về cách chạy thí nghiệm và không chứa giá trị kết quả nào được nhúng
-sẵn. Mọi hình đều tái tạo được từ dữ liệu trong thư mục kết quả.
-"""
+"""Vẽ hình W2 từ bảng tổng hợp đã xử lý."""
 
 from __future__ import annotations
 
@@ -16,9 +11,9 @@ from pathlib import Path
 REPO_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_DIR))
 
-import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.pyplot as plt
 
-from harness.plotting import (  # noqa: E402
+from harness.plotting import (
     DOUBLE_COLUMN,
     Series,
     clear_figures,
@@ -30,15 +25,13 @@ from harness.plotting import (  # noqa: E402
     use_paper_style,
     value_or_none,
 )
-from stream_mux.capability import (  # noqa: E402
+from stream_mux.capability import (
     label as protocol_label, supports_stream_count,
 )
 
 SCENARIOS = ("W2-S1", "W2-S2", "W2-S4")
 PROTOCOL_ORDER = ("ssh", "ssh3", "mosh")
 
-# Chỉ công bố độ trễ lossless khi phần lớn phép truyền thực sự hoàn tất; nếu
-# không, con số chỉ phản ánh những mẫu may mắn còn sót lại.
 MIN_COMPLETION_RATE_PCT = 95.0
 
 
@@ -59,7 +52,6 @@ def stream_index(rows) -> dict:
 
 
 def gated_value(lookup, key, column):
-    """Ẩn độ trễ lossless của nhóm có tỷ lệ hoàn tất quá thấp."""
     value = value_or_none(lookup, key, column)
     if value is None or not column.startswith("completion_"):
         return value
@@ -81,7 +73,6 @@ def build_series(lookup, column, gated=False):
 
 
 def matrix_note(lookup) -> str:
-    """Nêu rõ vì sao một giao thức vắng mặt ở kịch bản nhiều stream."""
     missing = [
         protocol
         for protocol in PROTOCOL_ORDER
@@ -115,11 +106,6 @@ def plot_scenario_metric(lookup, output_dir, column, title, ylabel, stem, *, gat
     save_figure(figure, output_dir, stem)
 
 
-# Tỷ lệ hoàn thành phép truyền, kèm ba mức xác thực chặt dần phía sau.
-#
-# "Hoàn thành" là định nghĩa nghiêm ngặt nhất trong README: nhận đủ marker, mã
-# thoát 0, đủ 102 400 byte, đủ 25 dòng duy nhất và khớp SHA-256. Ba cột còn lại
-# tách ra để thấy phép truyền hỏng ở khâu nào, chứ không thay thế được nó.
 INTEGRITY_MEASURES = (
     ("transfer_completion_rate_pct", "Hoàn thành"),
     ("completion_marker_rate_pct", "Marker"),
@@ -128,11 +114,6 @@ INTEGRITY_MEASURES = (
     ("raw_capture_exact_rate_pct", "Byte thô"),
 )
 
-# Ba cách đo "output có đủ không", từ đếm phép truyền tới đếm byte.
-#
-# Tách khỏi hình trên vì chúng trả lời câu khác: không phải "bao nhiêu phép
-# truyền đạt", mà "quan sát được bao nhiêu phần nội dung" — con số này vẫn có
-# nghĩa với những phép truyền chỉ về được một phần.
 COMPLETENESS_MEASURES = (
     ("output_completeness_pct", "Output đủ"),
     ("verified_output_ratio_pct", "Byte xác thực"),
@@ -140,11 +121,6 @@ COMPLETENESS_MEASURES = (
 )
 
 
-
-
-
-
-# Từng vai trò của giao thức có multiplexing; Mosh không có vai trò song song.
 SCENARIO_TITLES = {
     "W2-S1": "W2-S1 · 1 workload",
     "W2-S2": "W2-S2 · 2 workload",
@@ -153,7 +129,6 @@ SCENARIO_TITLES = {
 SCENARIO_STREAMS = {"W2-S1": 1, "W2-S2": 2, "W2-S4": 4}
 
 
-# Nhãn trục: Mosh là một terminal session, không phải stream truyền tải.
 def role_label(protocol: str, role: str) -> str:
     if protocol == "mosh":
         return "Terminal"
@@ -165,8 +140,6 @@ def role_label(protocol: str, role: str) -> str:
 def plot_per_stream(
     streams, output_dir, column, title, ylabel, stem, *, percent=False,
 ):
-    """Giữ nguyên chi tiết từng stream mà stream_summary.csv đã thống kê."""
-    # Giao thức không hỗ trợ đa stream chỉ được vẽ ở kịch bản một workload.
     keep = [
         row for row in streams
         if supports_stream_count(
@@ -247,19 +220,6 @@ def main() -> int:
             f"W2 — byte cuối của luồng theo từng stream, {metric.upper()}{suffix}",
             "Độ trễ (ms)", f"figure_6b_per_stream_completion_{metric}",
         )
-    # Trung bình của một kịch bản che mất một stream hỏng lẻ, mà đó lại đúng là
-    # thứ cần thấy khi so multiplexing: bốn stream cùng connection có thể hỏng
-    # rất lệch nhau.
-    # Các hình tỷ lệ hoàn thành / đầy đủ output đã chuyển sang
-    # `tools/plot_reliability.py`.
-    #
-    # Lý do: dữ liệu độ tin cậy có trung vị 100,00 % ở gần như mọi ô, nên cột
-    # vẽ từ 0 đến 100 làm mọi cột trông y hệt nhau và giấu mất đúng chỗ hỏng.
-    # Bộ vẽ mới dùng ma trận nhiệt tô theo mức THIẾU HỤT so với 100 %, in số
-    # trong ô, và gộp cả ba mức mạng vào một hình — việc hàm ở đây không làm
-    # được vì nó chỉ nhìn thấy MỘT thư mục results.
-    #
-    #   python3 tools/plot_reliability.py w2 <thư-mục-chứa-low/medium/high>
 
     print(f"Đã lưu hình W2 vào {args.output_dir}")
     return 0

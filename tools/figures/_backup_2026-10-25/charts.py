@@ -1,8 +1,4 @@
-"""Các loại hình dùng chung. Mỗi hàm nhận bảng số đã tính sẵn và trả về Figure.
-
-Không hàm nào tự tính thống kê: số trên hình và số trong CSV đi kèm luôn là
-cùng một bảng, nên kiểm CSV là kiểm hình.
-"""
+# Các loại hình dùng chung. Mỗi hàm nhận bảng số đã tính sẵn và trả về Figure.
 
 from __future__ import annotations
 
@@ -29,14 +25,12 @@ def _present(protocols, category, lookup):
 
 
 def slot_width(categories, protocols, lookup, group_width=0.94, max_slot=0.44):
-    """Mọi cột trong một hình rộng bằng nhau; nhóm đông cột nhất lấp ~90 % khoảng."""
     most = max((len(_present(protocols, c, lookup)) for c in categories), default=1)
     return min(max_slot, group_width / max(most, 1))
 
 
 def grouped_bars(ax, categories, category_labels, protocols, lookup, ylabel,
                  show_ci=True, slot=None, labels=True):
-    """lookup[(protocol, category)] = (value, ci_low, ci_high)."""
     slot = slot or slot_width(categories, protocols, lookup)
     tops = []
     for index, category in enumerate(categories):
@@ -64,7 +58,7 @@ def grouped_bars(ax, categories, category_labels, protocols, lookup, ylabel,
     return max(tops) if tops else 0.0
 
 
-ZOOM_RATIO = 0.25  # panel có cột cao nhất dưới 25 % trục chung thì phóng to
+ZOOM_RATIO = 0.25
 
 
 def _panel_top(lookup) -> float:
@@ -73,16 +67,11 @@ def _panel_top(lookup) -> float:
 
 
 def add_zoom(ax, categories, category_labels, protocols, lookup, slot, panel_top):
-    """Khung phóng to ở phần trống phía trên, nối với vùng tô xám ở đáy panel."""
     inset = ax.inset_axes([0.2, 0.4, 0.76, 0.48])
     grouped_bars(inset, categories, category_labels, protocols, lookup, "", slot=slot)
     inset.set_ylim(0, panel_top * 1.75)
-    # Ít nhất ba vạch chia trên trục y của khung phóng to (0, 200, 400 ...), để
-    # đọc được chiều cao cột so với trục, không chỉ nhìn nhãn số.
     from matplotlib.ticker import MaxNLocator
     inset.yaxis.set_major_locator(MaxNLocator(nbins=4, steps=[1, 2, 2.5, 5, 10]))
-    # Nhãn trục x của khung phóng to trùng nhãn trục chính ngay bên dưới; ẩn đi để
-    # chữ 9 pt không chạm nhau.
     inset.tick_params(labelsize=style.FONT_SIZE, length=2, pad=1.5)
     inset.tick_params(axis="x", length=0, labelbottom=False)
     for text in inset.texts:
@@ -91,7 +80,6 @@ def add_zoom(ax, categories, category_labels, protocols, lookup, slot, panel_top
     for spine in inset.spines.values():
         spine.set_linewidth(0.6)
     rect, connectors = ax.indicate_inset_zoom(inset, edgecolor="#6f6f6f", alpha=1.0)
-    # Vùng chỉ báo nằm SAU cột (zorder thấp) để cột và nhãn gốc vẫn hiện đủ.
     rect.set_facecolor("none")
     rect.set_edgecolor("none")
     rect.set_linewidth(0)
@@ -102,12 +90,11 @@ def add_zoom(ax, categories, category_labels, protocols, lookup, slot, panel_top
     return inset
 
 
-SHARED_Y = True  # False: mỗi panel một trục y riêng (dùng cho hình ghép khổ nhỏ)
+SHARED_Y = True
 
 
 def draw_bar_panels(axes, lookups, categories, category_labels, protocols, slot, headroom,
                     ylabel):
-    """Vẽ một hàng panel chung trục y; panel quá thấp được phóng to bằng khung con."""
     tops = [_panel_top(lookup) for lookup in lookups]
     peak = max(tops) if tops else 0.0
     top = peak * headroom if peak > 0 else 1.0
@@ -144,7 +131,6 @@ def bars_by_profile(table, spec, stat, ylabel, protocols=style.PROTOCOL_STYLE,
 
 def bars_rows(items, stat, protocols=style.PROTOCOL_STYLE, width=style.DOUBLE_COLUMN,
               row_height=2.3, headroom=1.5, xlabel=""):
-    """Nhiều hàng hình cột, mỗi hàng một workload: items = [(table, spec, ylabel)]."""
     present = set().union(*(set(t["protocol"]) for t, _, _ in items))
     protocols = [p for p in protocols if p in present]
     fig, grid = plt.subplots(len(items), 3, figsize=(width, row_height * len(items) + 0.35),
@@ -173,7 +159,6 @@ def bars_rows(items, stat, protocols=style.PROTOCOL_STYLE, width=style.DOUBLE_CO
 
 def lines_rows(items, stat, protocols=style.PROTOCOL_STYLE, width=style.DOUBLE_COLUMN,
                row_height=2.3):
-    """Nhiều hàng hình đường theo số stream: items = [(table, ylabel)]."""
     present = set().union(*(set(t["protocol"]) for t, _ in items))
     protocols = [p for p in protocols if p in present]
     fig, grid = plt.subplots(len(items), 3, figsize=(width, row_height * len(items) + 0.35),
@@ -221,7 +206,6 @@ def lines_rows(items, stat, protocols=style.PROTOCOL_STYLE, width=style.DOUBLE_C
 
 def lines_by_streams(table, stat, ylabel, protocols=style.PROTOCOL_STYLE,
                      width=style.DOUBLE_COLUMN, height=2.75):
-    """Trục x là số stream 1, 2, 4; dùng cho W1–W3."""
     protocols = [p for p in protocols if p in set(table["protocol"])]
     fig, axes = plt.subplots(1, 3, figsize=(width, height), sharey=True)
     peak = 0.0
@@ -260,7 +244,6 @@ def lines_by_streams(table, stat, ylabel, protocols=style.PROTOCOL_STYLE,
 
 
 def _spread_labels(ax, pts, gap_points=7.5):
-    """Nhãn số cạnh điểm; các nhãn cùng mốc x được đẩy xa nhau tối thiểu `gap_points`."""
     to_points = 72.0 / ax.figure.dpi
     by_x = {}
     for point in pts:
@@ -277,7 +260,6 @@ def _spread_labels(ax, pts, gap_points=7.5):
             placed.append(max(p, placed[-1] + gap_points) if placed else p)
         shift = (sum(pos) - sum(placed)) / len(placed)
         placed = [p + shift for p in placed]
-        # Giữ nhãn trong khung: không thấp hơn đáy trục, không cao hơn đỉnh.
         bottom = ax.transAxes.transform((0, 0))[1] * to_points + 4
         top = ax.transAxes.transform((0, 1))[1] * to_points - 4
         if placed[0] < bottom:
@@ -298,7 +280,6 @@ def _text_color(rgba) -> str:
 
 def heatmap(ax, matrix, row_labels, col_labels, cmap, norm, fmt=_fmt,
             na_text="N/A", text_size=style.FONT_SIZE):
-    """matrix có NaN ở ô không áp dụng; ô đó tô xám nhạt có gạch và ghi N/A."""
     data = np.ma.masked_invalid(np.asarray(matrix, float))
     ax.imshow(data, cmap=cmap, norm=norm, aspect="auto", interpolation="nearest")
     rows, cols = data.shape
@@ -330,13 +311,11 @@ def heatmap(ax, matrix, row_labels, col_labels, cmap, norm, fmt=_fmt,
 
 
 def sequential_cmap(hex_color: str, name: str):
-    """Một sắc độ, nhạt tới đậm (không cầu vồng)."""
     return LinearSegmentedColormap.from_list(name, [style.tint(hex_color, 0.94),
                                                     hex_color, _darken(hex_color, 0.45)])
 
 
 def diverging_cmap():
-    """Âm (SSH3 tốt hơn) về vàng SSH3, dương (SSH tốt hơn) về xanh SSH, giữa xám."""
     return LinearSegmentedColormap.from_list(
         "ssh3_vs_ssh", [_darken("#C49445", 0.25), "#C49445", "#F3F5F7",
                         "#4D78A8", _darken("#4D78A8", 0.35)])
@@ -348,14 +327,12 @@ def _darken(hex_color: str, amount: float):
 
 
 def log_norm(values, floor=None):
-    """`floor` cắt đáy thang màu: ô nhỏ hơn được tô màu nhạt nhất nhưng vẫn ghi số."""
     finite = [v for v in np.ravel(values) if v is not None and np.isfinite(v) and v > 0]
     low = min(finite) * 0.9 if floor is None else floor
     return LogNorm(vmin=low, vmax=max(finite) * 1.05, clip=True)
 
 
 def cdf_axes(ax, series, xlabel, log=True):
-    """series: list of (protocol, values)."""
     for protocol, values in series:
         values = np.sort(np.asarray(values, float))
         values = values[np.isfinite(values)]
@@ -374,7 +351,6 @@ def cdf_axes(ax, series, xlabel, log=True):
 
 def boxes_by_profile(frame, spec, ylabel, protocols=style.PROTOCOL_STYLE, log=True,
                      width=style.DOUBLE_COLUMN, height=2.75):
-    """Hộp là p25–p75, vạch giữa là median, râu là p5–p95, chấm trắng là mean."""
     protocols = [p for p in protocols if p in set(frame["protocol"])]
     fig, axes = plt.subplots(1, 3, figsize=(width, height), sharey=True)
     for ax, profile in zip(axes, ("low", "medium", "high")):
@@ -422,8 +398,6 @@ STATE_STYLE = {
 }
 
 
-# Nhãn cho đơn vị là phím (W3/W4): ngưỡng kẹt 1 s và timeout 2 s đọc từ
-# metadata.json của mọi lần chạy (stall_threshold_seconds, key_timeout_seconds).
 KEYSTROKE_STATE_LABELS = {"completed_pct": "On time (≤ 1 s)",
                           "stalled_pct": "Stalled (1–2 s)",
                           "timeout_pct": "Timed out (> 2 s)"}
@@ -521,7 +495,6 @@ def completion_lollipop(table, spec, column, ylabel, protocols=style.PROTOCOL_ST
 
 def paired_completion(table, spec, protocols=("ssh3", "ssh"), width=style.DOUBLE_COLUMN,
                       height=2.85):
-    """Hai cột cho mỗi giao thức: hoàn thành (đặc) và đầy đủ (gạch)."""
     fig, axes = plt.subplots(1, 3, figsize=(width, height), sharey=True)
     slot = 0.225
     for ax, profile in zip(axes, ("low", "medium", "high")):
@@ -563,4 +536,3 @@ def paired_completion(table, spec, protocols=("ssh3", "ssh"), width=style.DOUBLE
     style.top_legend(fig, handles, ncol=2)
     fig.tight_layout(w_pad=0.6)
     return fig
-

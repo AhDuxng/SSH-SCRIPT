@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tổng hợp độ trễ và tỷ lệ hoàn thành W2."""
+# Tổng hợp độ trễ và tỷ lệ hoàn thành W2.
 
 from __future__ import annotations
 
@@ -12,17 +12,12 @@ from pathlib import Path
 REPO_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_DIR))
 
-from harness.results import read_rows, write_summary  # noqa: E402
-from harness.statistics import (  # noqa: E402
+from harness.results import read_rows, write_summary
+from harness.statistics import (
     fmt, latency_stats, percentile, rate_pct, summarize_latency,
 )
 
 
-
-
-
-
-# Kiểm tra đủ mẫu và không trùng chỉ số trong từng output stream.
 def validate_transfers(transfers, trials):
     grouped = defaultdict(list)
     for row in transfers:
@@ -62,7 +57,6 @@ def validate_transfers(transfers, trials):
         raise ValueError("sai số lượng phép truyền:\n- " + "\n- ".join(errors))
 
 
-# Tổng hợp một nhóm phép truyền.
 def summarize_group(rows):
     completed = [row for row in rows if row["status"] == "completed"]
     attempted = [
@@ -87,9 +81,6 @@ def summarize_group(rows):
         if row.get("completion_marker_received") == "1"
         and row.get("marker_latency_ms")
     ]
-    # Thời điểm toàn bộ nội dung của mẫu đã hiện diện phía client. Tính trên
-    # mọi mẫu đạt đủ nội dung, kể cả mẫu không nhận được dấu hoàn thành, nên
-    # đo được cho cả ba giao thức thay vì chỉ cho luồng byte lossless.
     content_rows = [row for row in rows if row.get("content_complete") == "1"]
     content_values = [
         float(row["content_complete_latency_ms"])
@@ -249,7 +240,6 @@ def summarize_group(rows):
     }
 
 
-# Tổng hợp theo giao thức và kịch bản.
 def summarize_scenarios(transfers, streams, trials):
     transfer_groups = defaultdict(list)
     stream_groups = defaultdict(list)
@@ -302,7 +292,6 @@ def summarize_scenarios(transfers, streams, trials):
     return output
 
 
-# Tổng hợp riêng từng vai trò output.
 def summarize_streams(transfers, streams):
     transfer_groups = defaultdict(list)
     stream_groups = defaultdict(list)
@@ -335,7 +324,6 @@ def summarize_streams(transfers, streams):
     return output
 
 
-# So sánh trực tiếp SSH3/SSH để phát hiện chênh lệch thay vì suy diễn từ hình.
 def compare_ssh3_to_ssh(scenario_rows):
     lookup = {
         (row["protocol"], row["scenario"]): row for row in scenario_rows
@@ -403,8 +391,6 @@ def compare_ssh3_to_ssh(scenario_rows):
     return output
 
 
-
-# Tạo bảng riêng diễn giải đúng độ đầy đủ output quan sát qua terminal Mosh.
 def mosh_output_rows(scenario_rows):
     return [
         {
@@ -435,7 +421,6 @@ def mosh_output_rows(scenario_rows):
     ]
 
 
-# Tạo các bảng tổng hợp W2.
 def main() -> int:
     result_dir = Path(sys.argv[1] if len(sys.argv) > 1 else "artifacts/results")
     transfers = read_rows(result_dir / "transfers.csv", {

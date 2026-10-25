@@ -1,11 +1,5 @@
-"""Khoảng tin cậy 95 % của ΔM = (SSH3 − SSH)/SSH × 100 (mean), lấy mẫu lại theo block.
+# Khoảng tin cậy 95 % của ΔM = (SSH3 − SSH)/SSH × 100 (mean), lấy mẫu lại theo block.
 
-Mỗi block của lịch randomized complete-block chứa một trial SSH và một trial SSH3 của
-cùng cấu hình, nên lấy lại nguyên block giữ SSH và SSH3 đi cặp. Điểm ước lượng trùng với
-`figures/heatmap/ssh3_vs_ssh_mean_testbeds.csv` (mean gộp mọi mẫu hoàn tất, như testbeds.py).
-
-    python3 tools/figures/delta_ci.py   # ghi figures/heatmap/ssh3_vs_ssh_mean_testbeds_delta_ci.csv
-"""
 from __future__ import annotations
 
 import numpy as np

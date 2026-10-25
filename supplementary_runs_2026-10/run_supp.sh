@@ -1,15 +1,6 @@
 #!/usr/bin/env bash
-# Chạy bổ sung E1–E5 (xem README.md). Chạy TRÊN Pi client của đường giả lập thứ hai
-# (100.72.249.11 -> pc1 192.168.2.101), trong ~/SSH-SCRIPT/supplementary_runs_2026-10:
-#   bash run_supp.sh E1|E2|E3|E4|E5|all|E4b|S2|round2|clear
-#
-# - Không sửa mã W1–W4, stream_mux hay set_network.sh: chỉ gọi run_wN.sh gốc với config
-#   trong configs/ và đè khoá bằng biến môi trường.
-# - Mỗi "ô" (một lần gọi run_wN.sh) có thư mục riêng trong results/. Ô đã tồn tại thì bỏ qua,
-#   nên chạy lại cùng lệnh sẽ tiếp tục từ ô còn thiếu và không ghi đè gì.
-# - Mỗi ô ghi: results/ (schema gốc), run.log, run_info.json, time_client.txt,
-#   snapshots/{before,after}_{client,server}.txt (nstat -az, tc -s, CPU tiến trình),
-#   cùng dữ liệu riêng của thí nghiệm (qlog/, cpu/, tcpinfo/, pcap/).
+# Chạy bổ sung E1–E5 trên Pi client của đường giả lập thứ hai.
+
 set -euo pipefail
 export PATH="$PATH:/usr/sbin:/sbin"
 
@@ -18,7 +9,7 @@ REPO="$(cd "$SUPP/.." && pwd)"
 RES="$SUPP/results"
 LIB="$SUPP/lib"
 MANIFEST="$RES/manifest.csv"
-QLOG_BIN="$HOME/ssh3-qlogdiag/ssh3-mux-stdio"   # client chẩn đoán: đóng QUIC trước khi thoát
+QLOG_BIN="$HOME/ssh3-qlogdiag/ssh3-mux-stdio"
 PROBE_PORT=4433
 REMOTE_QDIR=/tmp/ssh3-qlogprobe
 RLIB=/tmp/supp_lib
@@ -41,7 +32,7 @@ push_lib() {
     "$REPO/set_network.sh" "$SRV:$RLIB/"
 }
 
-net_apply() {   # low|medium|high|lossonly|clear, ở cả hai đầu
+net_apply() {
   case "$1" in
     lossonly) bash "$LIB/netem_lossonly.sh" "$IF_C" apply >/dev/null
               remote "bash $RLIB/netem_lossonly.sh $IF_S apply" >/dev/null ;;
@@ -58,16 +49,12 @@ echo "## nstat -asz"; nstat -asz;
 echo "## tc -s qdisc show dev IFACE"; tc -s qdisc show dev IFACE;
 echo "## cpu /proc/stat"; grep "^cpu" /proc/stat;
 echo "## processes (pid ppid comm cputime_s etime_s)"; ps -eo pid=,ppid=,comm=,times=,etimes= | grep -E " (sshd|ssh3-server|ssh3-mux-stdio|ssh|mosh-server|mosh-client|python3?|vim|nano)\b" || true'
-snapshot() {    # $1 = thư mục ô, $2 = before|after
+snapshot() {
   mkdir -p "$1/snapshots"
   bash -c "${SNAP_CMD//IFACE/$IF_C}" >"$1/snapshots/$2_client.txt" 2>&1 || true
   remote "${SNAP_CMD//IFACE/$IF_S}" >"$1/snapshots/$2_server.txt" 2>&1 || true
 }
 
-# Đặt các biến C_* rồi gọi run_cell:
-#   C_REL  đường dẫn ô trong results/      C_WL   w1|w2|w3
-#   C_NET  low|medium|high|lossonly        C_ENV  mảng KEY=VALUE truyền cho run_wN.sh
-#   C_QLOG/C_CPU/C_TCPINFO/C_PCAP = 1 để bật
 run_cell() {
   local dir="$RES/$C_REL" rc=0 start end
   if [[ -e "$dir" ]]; then log "BỎ QUA $C_REL (đã có)"; return 0; fi
@@ -78,8 +65,6 @@ run_cell() {
   snapshot "$dir" before
   local env=("${C_ENV[@]}" "RESULT_DIR=$dir/results")
   if [[ "${C_QLOG:-0}" == 1 ]]; then
-    # Chuyển hướng ngay trên server: subshell chạy nền của qlogprobe_ctl.sh giữ stdout, nếu
-    # stdout là kênh ssh thì lệnh ssh không bao giờ trả về.
     remote "bash $RLIB/qlogprobe_ctl.sh start $PROBE_PORT $REMOTE_QDIR >/tmp/supp_probe.log 2>&1 </dev/null; rc=\$?; cat /tmp/supp_probe.log; exit \$rc" >"$dir/qlogprobe_start.log" 2>&1
     env+=(SSH3_QLOG=1 "SSH3_QLOG_DIR=$dir/qlog/client" "SSH3_PORT=$PROBE_PORT" SSH3_PATH=/qlogprobe
           "SSH3_MUX_BIN=$QLOG_BIN" AUTO_BUILD_SSH3_MUX=0)
@@ -127,8 +112,6 @@ run_cell() {
   fi
   snapshot "$dir" after
   end="$(date -u +%FT%TZ)"
-  # Lý do mã thoát khác 0: bước tổng hợp của run_wN.sh cần cả ssh và ssh3 để lập bảng so sánh,
-  # nên ô chỉ có một giao thức thoát 1 SAU khi đã lưu đủ dữ liệu.
   local note=ok
   if [[ "$rc" != 0 ]]; then
     note=error
@@ -162,9 +145,6 @@ EOF
   C_QLOG=0 C_CPU=0 C_TCPINFO=0 C_PCAP=0
 }
 
-# E1. Chỉ mất gói, không jitter, đối chứng với medium có jitter 4 ms. W2-S1 + W2-S4, SSH + SSH3,
-# 4 trial x 10 lần truyền mỗi channel. SSH và SSH3 xen kẽ trong cùng một lịch (độ trễ đo bằng
-# binary chính, cổng 443, không qlog); qlog SSH3 chạy riêng để không làm nhiễu độ trễ.
 e1() {
   local arm net
   for arm in medium_jitter4ms_loss1.5_control:medium nojitter_loss1.5:lossonly; do
@@ -178,7 +158,6 @@ e1() {
   done
 }
 
-# E2. tcp_info của SSH (ss -tin ~10 ms ở server, cổng 22). W2-S1/S4, chỉ SSH, ba profile, 4 trial.
 e2() {
   local p sc
   for p in low medium high; do
@@ -190,7 +169,6 @@ e2() {
   done
 }
 
-# E3. CPU từng nhân (/proc/stat mỗi 1 s ở hai đầu). W2-S1/S4, low, SSH rồi SSH3, 2 trial x 50.
 e3() {
   local sc proto
   for sc in W2-S1 W2-S4; do
@@ -202,8 +180,6 @@ e3() {
   done
 }
 
-# E4. Bộ đếm timer TCP (nstat ở hai đầu, trong snapshots/) + qlog SSH3. W1-S1 và W3-I1, high,
-# 2 trial mỗi giao thức (W3: mỗi editor). Mosh là đối chứng: không có TCP trong đường dữ liệu.
 e4() {
   local proto name q
   for proto in ssh ssh3 mosh; do
@@ -217,7 +193,6 @@ e4() {
   done
 }
 
-# E5. pcap Vim/Nano khi mất gói. W3-I1, SSH, high, 1 trial mỗi editor, tcpdump ở client (và server).
 e5() {
   local ed
   for ed in vim nano; do
@@ -227,9 +202,7 @@ e5() {
   done
 }
 
-# ---- Đợt 2 (13/10/2026): củng cố E4/E5 và bổ sung đủ 1/2/4 stream -------------------------
 
-# E1, E2, E3 cho W2-S2 (đợt 1 chỉ có S1 và S4). Cùng cấu hình với đợt 1.
 e1_s2() {
   local arm net
   for arm in medium_jitter4ms_loss1.5_control:medium nojitter_loss1.5:lossonly; do
@@ -259,11 +232,6 @@ e3_s2() {
   done
 }
 
-# E4b. Phục hồi bằng timer, đo THEO KẾT NỐI (thay cho nstat toàn máy của E4).
-# Profile high, W1-S1/S2/S4 và W3-I1/I2/I4, 5 trial (W3: 5 trial mỗi editor).
-#   ssh      : ss -tin trên server cho cổng 22 (backoff, rto, cwnd, retrans) + pcap ở hai đầu.
-#   ssh3_qlog: qlog hai đầu (PTO hết hạn, độ dài timer PTO, gói khai báo mất).
-# pcap SSH của W3 kèm mốc đồng hồ trong snapshots/ là dữ liệu cho E5b (echo Vim/Nano theo phím).
 e4b() {
   local sc wl
   for sc in W1-S1 W1-S2 W1-S4 W3-I1 W3-I2 W3-I4; do

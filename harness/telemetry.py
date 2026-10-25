@@ -1,10 +1,4 @@
-"""Đếm số liệu tầng mạng quanh mỗi trial để giải thích chênh lệch độ trễ.
-
-Mọi số ở đây là bộ đếm của kernel và của tc, lấy NGOÀI khoảng đo (trước và
-sau mỗi trial) nên không làm nhiễu phép đo. Hiệu số giữa hai lần chụp cho
-biết thực tế đã có bao nhiêu gói lên dây, bao nhiêu gói bị netem loại, và
-TCP đã phải phát lại bao nhiêu lần.
-"""
+# Đếm số liệu tầng mạng quanh mỗi trial để giải thích chênh lệch độ trễ.
 
 from __future__ import annotations
 
@@ -13,8 +7,6 @@ import shlex
 import subprocess
 from pathlib import Path
 
-# Bộ đếm TCP/UDP cần theo dõi. Nhóm DSACK/Spurious là bằng chứng trực tiếp
-# cho việc Linux TCP nhận ra và hoàn tác những lần mất gói giả do đảo thứ tự.
 TCP_KEYS = (
     "OutSegs", "InSegs", "RetransSegs",
     "TCPFastRetrans", "TCPLostRetransmit", "TCPSlowStartRetrans",
@@ -35,7 +27,6 @@ _TC_STAT = re.compile(
 _QDISC = re.compile(r"^qdisc (\S+) (\S+)(.*)$")
 
 
-# Tách các bộ đếm dạng "Header: k1 k2" / "Header: v1 v2" của /proc/net.
 def parse_proc_net(text: str, wanted: tuple[str, ...], prefix: str) -> dict[str, int]:
     out: dict[str, int] = {}
     lines = text.splitlines()
@@ -53,9 +44,6 @@ def parse_proc_net(text: str, wanted: tuple[str, ...], prefix: str) -> dict[str,
     return out
 
 
-# Tách "Sent … bytes … pkt (dropped …)" cho từng qdisc trên một interface.
-# qdisc gốc được ghi thêm dưới tên "root" để bàn đo không có netem (mq,
-# fq_codel, pfifo_fast) vẫn cho ra tổng lưu lượng của interface.
 def parse_tc(text: str) -> dict[str, int]:
     out: dict[str, int] = {}
     names: list[str] = []
@@ -76,9 +64,6 @@ def parse_tc(text: str) -> dict[str, int]:
     return out
 
 
-# Chọn interface: ưu tiên giá trị cấu hình, nếu không thì suy từ tuyến tới
-# peer. Hai đầu thường có tên khác nhau (eth0 trên Pi, enp1s0 trên PC) nên
-# một hằng số chung sẽ sai ở một phía.
 def iface_selector(iface: str, peer_shell: str) -> str:
     if iface:
         return f"IFACE={shlex.quote(iface)}"
@@ -91,9 +76,6 @@ def iface_selector(iface: str, peer_shell: str) -> str:
     )
 
 
-# Lệnh shell chụp một lần toàn bộ bộ đếm; dùng chung cho local và remote.
-# tc nằm ở /usr/sbin và KHÔNG có trong PATH của phiên SSH không tương tác,
-# nên phải thêm tường minh.
 def snapshot_command(iface: str = "", peer_shell: str = '""') -> str:
     return (
         'PATH="$PATH:/usr/sbin:/sbin"; '
@@ -105,7 +87,6 @@ def snapshot_command(iface: str = "", peer_shell: str = '""') -> str:
     )
 
 
-# Chuyển output của snapshot_command thành một dict phẳng.
 def parse_snapshot(text: str) -> dict[str, int]:
     sections: dict[str, list[str]] = {"#TC": [], "#SNMP": [], "#NETSTAT": []}
     current = ""
@@ -126,7 +107,6 @@ def parse_snapshot(text: str) -> dict[str, int]:
     return out
 
 
-# Chụp bộ đếm ở máy đang chạy driver.
 def local_snapshot(iface: str, peer: str = "") -> dict[str, int]:
     command = snapshot_command(iface, shlex.quote(peer) if peer else '""')
     try:
@@ -139,8 +119,6 @@ def local_snapshot(iface: str, peer: str = "") -> dict[str, int]:
     return parse_snapshot(done.stdout)
 
 
-# Chụp bộ đếm ở máy đích qua một phiên SSH ngoài khoảng đo. Phía server tự
-# suy interface từ địa chỉ nguồn của chính phiên SSH này.
 def remote_snapshot(cfg: dict, iface: str = "") -> dict[str, int]:
     user = cfg.get("SERVER_USER", "")
     host = cfg.get("SERVER_HOST", "")
@@ -167,7 +145,6 @@ def remote_snapshot(cfg: dict, iface: str = "") -> dict[str, int]:
     return parse_snapshot(done.stdout)
 
 
-# Hiệu số giữa hai lần chụp; chỉ giữ bộ đếm có mặt ở cả hai và không lùi.
 def delta(before: dict[str, int], after: dict[str, int]) -> dict[str, int]:
     out = {}
     for key, end in after.items():
@@ -178,7 +155,6 @@ def delta(before: dict[str, int], after: dict[str, int]) -> dict[str, int]:
     return out
 
 
-# Biến hiệu số của một trial thành các hàng cho network_counters.csv.
 def rows(trial: dict, side: str, values: dict[str, int]) -> list[dict]:
     return [
         {

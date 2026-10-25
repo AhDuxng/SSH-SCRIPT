@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Vẽ hình W3 từ bảng tổng hợp đã xử lý.
-
-W3 có thêm chiều editor, nên mỗi hình là một hàng panel theo editor. Giao thức
-giữ nguyên màu và hatch như ở W1/W2/W4.
-"""
+"""Vẽ hình W3 từ bảng tổng hợp đã xử lý."""
 
 from __future__ import annotations
 
@@ -15,9 +11,9 @@ from pathlib import Path
 REPO_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_DIR))
 
-import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.pyplot as plt
 
-from harness.plotting import (  # noqa: E402
+from harness.plotting import (
     WIDE,
     Series,
     clear_figures,
@@ -28,7 +24,7 @@ from harness.plotting import (  # noqa: E402
     use_paper_style,
     value_or_none,
 )
-from stream_mux.capability import label as protocol_label  # noqa: E402
+from stream_mux.capability import label as protocol_label
 
 SCENARIOS = ("W3-I1", "W3-I2", "W3-I4")
 EDITORS = ("vim", "nano")
@@ -70,13 +66,10 @@ def plot_by_editor(lookup, output_dir, column, title, ylabel, stem, *, percent=F
             )
             for protocol in PROTOCOL_ORDER
         ]
-        # Hình tỷ lệ vẫn phải hiện số: đây là con số công bố, và mắt không đọc
-        # được chênh lệch 98,7 % với 99,4 % trên một trục 0–100 %.
         grouped_bars(axis, SCENARIOS, series, percent=percent)
         axis.set_title(editor.capitalize())
     axes[0].set_ylabel(ylabel)
     if percent:
-        # Trục tỷ lệ luôn kín tới 100 %, không còn góc trống cho chú giải.
         deduplicated_legend(
             axes[0], sources=axes, ncol=3, loc="upper center",
             bbox_to_anchor=(1.03, -0.10),
@@ -91,7 +84,6 @@ def plot_by_editor(lookup, output_dir, column, title, ylabel, stem, *, percent=F
 
 
 def plot_per_stream(streams, output_dir, column, title, ylabel, stem_template):
-    """Một hình cho mỗi editor, dùng chung bố cục per-stream với W1 và W2."""
     for editor in EDITORS:
         lookup = {
             (row["protocol"], row["scenario"], row["stream_role"]): row
@@ -105,8 +97,6 @@ def plot_per_stream(streams, output_dir, column, title, ylabel, stem_template):
             ylabel=ylabel,
             title=f"{title} — {editor.capitalize()}",
             role_label=lambda protocol, role: (
-                # Mosh chia màn hình trong một terminal duy nhất; gọi nó là
-                # "stream" sẽ ngụ ý sai rằng đó là transport stream độc lập.
                 f"Pane {role.removeprefix('interactive_')}"
                 if protocol == "mosh"
                 else f"Stream {role.removeprefix('interactive_')}"
@@ -147,19 +137,6 @@ def main() -> int:
         f"W3 — mở connection và editor sẵn sàng, MEDIAN{suffix}",
         "Thời gian thiết lập (ms)", "figure_4_setup_median",
     )
-    # Ba mức "hoàn thành" của W3, từ nhỏ tới lớn: từng phím, từng stream, rồi
-    # cả connection. W3 không có payload để đối chiếu nên không có phép đo "đầy
-    # đủ output" tương ứng như W1/W2/W4 — chỉ số gần nhất là tỷ lệ phím render
-    # kịp dưới đây.
-    # Hình tỷ lệ hoàn thành đã chuyển sang `tools/plot_reliability.py`.
-    #
-    # Lý do: dữ liệu độ tin cậy có trung vị 100,00 % ở gần như mọi ô, nên
-    # cột vẽ từ 0 đến 100 làm mọi cột trông y hệt nhau và giấu mất đúng chỗ
-    # hỏng. Bộ vẽ mới dùng ma trận nhiệt tô theo mức THIẾU HỤT so với 100 %,
-    # in số trong ô, và gộp cả ba mức mạng vào MỘT hình — việc hàm ở đây
-    # không làm được vì nó chỉ nhìn thấy một thư mục results.
-    #
-    #   python3 tools/plot_reliability.py w3 <thư-mục-chứa-low/medium/high>
 
     plot_by_editor(
         lookup, args.output_dir, "timeout_rate_pct",

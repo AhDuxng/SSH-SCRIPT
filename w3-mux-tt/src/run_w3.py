@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lập lịch complete-block và chạy toàn bộ W3."""
+# Lập lịch complete-block và chạy toàn bộ W3.
 
 from __future__ import annotations
 
@@ -12,12 +12,12 @@ from pathlib import Path
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_DIR.parent))
 
-from harness import provenance  # noqa: E402
-from harness.experiment import (  # noqa: E402
+from harness import provenance
+from harness.experiment import (
     Scenario, build_schedule, render_matrix,
 )
-from harness.results import write_rows  # noqa: E402
-from harness.settings import build_plan, load_settings  # noqa: E402
+from harness.results import write_rows
+from harness.settings import build_plan, load_settings
 from constants import (
     AUDIT_FIELDS, EDITORS, KEYSTROKE_FIELDS, ORDER_FIELDS,
     PROBE_BYTES, PROBE_CHARACTERS, PROBE_LINES, PROBE_SHA256,
@@ -47,8 +47,6 @@ def main() -> int:
     )
     cfg = settings.values
 
-    # Local echo prediction thay đổi hẳn ý nghĩa của độ trễ phím quan sát được,
-    # nên nó phải cố định cho mọi lần chạy có thể so sánh với nhau.
     mosh_predict = settings.text("MOSH_PREDICT", "always").lower() or "always"
     if "mosh" in plan.protocols and mosh_predict != "always":
         raise ValueError(
@@ -143,8 +141,6 @@ def main() -> int:
         ),
         "mosh_prediction": mosh_predict,
     }
-    # Bằng chứng về binary thực sự phục vụ lần chạy này: bộ kết quả tự
-    # chứng minh nó được đo bằng thuật toán nào, không phải suy luận sau.
     metadata["transport_provenance"] = provenance.collect(
         cfg, plan.protocols, PROJECT_DIR
     )

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Chạy toàn bộ W3 theo config.env và ghi log cạnh thư mục kết quả.
+
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -11,7 +13,6 @@ if [[ ! -f "$CONFIG" ]]; then
   exit 2
 fi
 
-# Nạp config nhưng giữ biến môi trường truyền trực tiếp từ dòng lệnh.
 while IFS= read -r line || [[ -n "$line" ]]; do
   [[ -z "$line" || "$line" == \#* || "$line" != *=* ]] && continue
   key="${line%%=*}"
@@ -47,7 +48,6 @@ if [[ ",${PROTOCOLS}," == *,ssh3,* ]]; then
   fi
 fi
 
-# Kiểm tra editor/tmux trước khi tạo trial; thao tác này nằm ngoài khoảng đo.
 SSH_PREFLIGHT=("${SSH_BIN:-ssh}")
 if [[ -n "${SERVER_PORT:-}" ]]; then SSH_PREFLIGHT+=(-p "$SERVER_PORT"); fi
 if [[ -n "${SSH_IDENTITY_FILE:-}" ]]; then
