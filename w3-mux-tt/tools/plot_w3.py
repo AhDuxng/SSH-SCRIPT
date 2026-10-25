@@ -151,16 +151,16 @@ def main() -> int:
     # cả connection. W3 không có payload để đối chiếu nên không có phép đo "đầy
     # đủ output" tương ứng như W1/W2/W4 — chỉ số gần nhất là tỷ lệ phím render
     # kịp dưới đây.
-    plot_by_editor(
-        lookup, args.output_dir, "keystroke_completion_rate_pct",
-        f"W3 — tỷ lệ phím render kịp{suffix}",
-        "Tỷ lệ (%)", "figure_3_completion_rate", percent=True,
-    )
-    plot_by_editor(
-        lookup, args.output_dir, "stream_completion_rate_pct",
-        f"W3 — tỷ lệ stream hoàn thành{suffix}",
-        "Tỷ lệ (%)", "figure_3c_stream_completion_rate", percent=True,
-    )
+    # Hình tỷ lệ hoàn thành đã chuyển sang `tools/plot_reliability.py`.
+    #
+    # Lý do: dữ liệu độ tin cậy có trung vị 100,00 % ở gần như mọi ô, nên
+    # cột vẽ từ 0 đến 100 làm mọi cột trông y hệt nhau và giấu mất đúng chỗ
+    # hỏng. Bộ vẽ mới dùng ma trận nhiệt tô theo mức THIẾU HỤT so với 100 %,
+    # in số trong ô, và gộp cả ba mức mạng vào MỘT hình — việc hàm ở đây
+    # không làm được vì nó chỉ nhìn thấy một thư mục results.
+    #
+    #   python3 tools/plot_reliability.py w3 <thư-mục-chứa-low/medium/high>
+
     plot_by_editor(
         lookup, args.output_dir, "timeout_rate_pct",
         f"W3 — tỷ lệ phím quá hạn{suffix}",

@@ -225,16 +225,16 @@ def main() -> int:
             f"W4 — độ trễ tương tác dưới tải nền, {metric.upper()}{suffix}",
             "Độ trễ (ms)", f"figure_1_interactive_latency_{metric}",
         )
-    plot_by_editor(
-        lookup, args.output_dir, "keystroke_completion_rate_pct",
-        f"W4 — tỷ lệ phím render kịp{suffix}",
-        "Tỷ lệ (%)", "figure_2_interactive_reliability", percent=True,
-    )
-    plot_by_editor(
-        lookup, args.output_dir, "stream_completion_rate_pct",
-        f"W4 — tỷ lệ stream hoàn thành{suffix}",
-        "Tỷ lệ (%)", "figure_2b_stream_completion_rate", percent=True,
-    )
+    # Hình tỷ lệ hoàn thành đã chuyển sang `tools/plot_reliability.py`.
+    #
+    # Lý do: dữ liệu độ tin cậy có trung vị 100,00 % ở gần như mọi ô, nên
+    # cột vẽ từ 0 đến 100 làm mọi cột trông y hệt nhau và giấu mất đúng chỗ
+    # hỏng. Bộ vẽ mới dùng ma trận nhiệt tô theo mức THIẾU HỤT so với 100 %,
+    # in số trong ô, và gộp cả ba mức mạng vào MỘT hình — việc hàm ở đây
+    # không làm được vì nó chỉ nhìn thấy một thư mục results.
+    #
+    #   python3 tools/plot_reliability.py w4 <thư-mục-chứa-low/medium/high>
+
     plot_background_rate(
         background, args.output_dir, "completion_rate_pct",
         f"W4 — tỷ lệ hoàn thành của tải nền{suffix}",

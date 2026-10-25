@@ -87,41 +87,10 @@ RELIABILITY_MEASURES = (
 )
 
 
-def plot_reliability(lookup, output_dir, network):
-    figure = percent_panels(
-        [(scenario, scenario) for scenario in SCENARIOS],
-        RELIABILITY_MEASURES,
-        PROTOCOL_ORDER,
-        lambda scenario, protocol, column: value_or_none(
-            lookup, (protocol, scenario), column,
-        ),
-        title=f"W1 — tỷ lệ hoàn thành lệnh và đầy đủ output ({network})",
-        note=" · ".join(filter(None, (
-            "Kế hoạch: hoàn thành trên tổng lệnh dự kiến · "
-            "Đã gửi: hoàn thành trên số lệnh thực sự gửi đi · "
-            "Stream: vai trò chạy trọn vẹn · "
-            "Output đủ: output xác thực được và khớp nội dung mong đợi",
-            matrix_note(lookup),
-        ))),
-    )
-    save_figure(figure, output_dir, "figure_3_reliability")
 
 
 # Cùng bốn phép đo nhưng tách theo từng stream: một stream hỏng lẻ bị trung
 # bình của kịch bản che mất, mà đó lại là thứ cần thấy khi so multiplexing.
-def plot_per_stream_reliability(streams, output_dir, network):
-    lookup = {
-        (row["protocol"], row["scenario"], row["stream_role"]): row
-        for row in streams
-        if supports_stream_count(row["protocol"], SCENARIO_STREAMS[row["scenario"]])
-    }
-    figure = per_stream_panels(
-        SCENARIOS, lookup, "command_completion_rate_pct", PROTOCOL_ORDER,
-        ylabel="Tỷ lệ hoàn thành (%)",
-        title=f"W1 — tỷ lệ hoàn thành theo từng stream ({network})",
-        scenario_titles=SCENARIO_TITLES, role_label=role_label, percent=True,
-    )
-    save_figure(figure, output_dir, "figure_5_per_stream_completion_rate")
 
 
 SCENARIO_TITLES = {
@@ -194,14 +163,23 @@ def main() -> int:
             f"W1 — mở connection và sẵn sàng, {metric.upper()}{suffix}",
             "Thời gian thiết lập (ms)", f"figure_2_setup_{metric}",
         )
-    plot_reliability(lookup, args.output_dir, args.network)
-    plot_per_stream_reliability(streams, args.output_dir, args.network)
     for metric in ("mean", "median", "p95", "p99"):
         plot_per_stream(
             streams, args.output_dir, f"{metric}_ms",
             f"W1 — độ trễ theo từng stream, {metric.upper()}{suffix}",
             "Độ trễ (ms)", f"figure_4_per_stream_latency_{metric}",
         )
+    # Hình tỷ lệ hoàn thành và đầy đủ output đã chuyển sang
+    # `tools/plot_reliability.py`.
+    #
+    # Lý do: dữ liệu độ tin cậy có trung vị 100,00 % ở gần như mọi ô, nên cột
+    # vẽ từ 0 đến 100 làm mọi cột trông y hệt nhau và giấu mất đúng chỗ hỏng.
+    # Bộ vẽ mới dùng ma trận nhiệt tô theo mức THIẾU HỤT so với 100 %, in số
+    # trong ô, và gộp cả ba mức mạng vào MỘT hình — việc hàm ở đây không làm
+    # được vì nó chỉ nhìn thấy một thư mục results.
+    #
+    #   python3 tools/plot_reliability.py w1 <thư-mục-chứa-low/medium/high>
+
     print(f"Đã lưu hình W1 vào {args.output_dir}")
     return 0
 

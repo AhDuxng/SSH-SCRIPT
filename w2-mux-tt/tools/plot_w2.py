@@ -140,41 +140,8 @@ COMPLETENESS_MEASURES = (
 )
 
 
-def plot_integrity(lookup, output_dir, network):
-    figure = percent_panels(
-        [(scenario, scenario) for scenario in SCENARIOS],
-        INTEGRITY_MEASURES,
-        PROTOCOL_ORDER,
-        lambda scenario, protocol, column: value_or_none(
-            lookup, (protocol, scenario), column,
-        ),
-        title=f"W2 — tỷ lệ hoàn thành và mức xác thực output ({network})",
-        note=(
-            "Hoàn thành: marker + exit 0 + byte + dòng + SHA-256 · "
-            "Marker: lệnh báo kết thúc · Payload: quan sát đủ nội dung · "
-            "+SHA-256: khớp băm · Byte thô: luồng byte nguyên bản (n/a với Mosh)"
-        ),
-    )
-    save_figure(figure, output_dir, "figure_5_output_integrity")
 
 
-def plot_output_completeness(lookup, output_dir, network):
-    figure = percent_panels(
-        [(scenario, scenario) for scenario in SCENARIOS],
-        COMPLETENESS_MEASURES,
-        PROTOCOL_ORDER,
-        lambda scenario, protocol, column: value_or_none(
-            lookup, (protocol, scenario), column,
-        ),
-        title=f"W2 — tỷ lệ đầy đủ của output ({network})",
-        note=(
-            "Output đủ: phép truyền quan sát đủ nội dung · "
-            "Byte đã xác thực: byte thuộc dòng deterministic đúng và duy nhất "
-            "trên tổng byte theo kế hoạch · "
-            "Bao phủ nội dung: trung bình phần dòng hợp lệ của từng phép truyền"
-        ),
-    )
-    save_figure(figure, output_dir, "figure_5b_output_completeness")
 
 
 # Từng vai trò của giao thức có multiplexing; Mosh không có vai trò song song.
@@ -269,8 +236,6 @@ def main() -> int:
         f"W2 — thông lượng payload đã xác thực, MEAN{suffix}",
         "Thông lượng (MiB/s)", "figure_3_throughput_mean",
     )
-    plot_integrity(lookup, args.output_dir, args.network)
-    plot_output_completeness(lookup, args.output_dir, args.network)
     for metric in ("mean", "median", "p95", "p99"):
         plot_per_stream(
             streams, args.output_dir, f"content_complete_{metric}_ms",
@@ -285,18 +250,17 @@ def main() -> int:
     # Trung bình của một kịch bản che mất một stream hỏng lẻ, mà đó lại đúng là
     # thứ cần thấy khi so multiplexing: bốn stream cùng connection có thể hỏng
     # rất lệch nhau.
-    plot_per_stream(
-        streams, args.output_dir, "transfer_completion_rate_pct",
-        f"W2 — tỷ lệ hoàn thành theo từng stream{suffix}",
-        "Tỷ lệ hoàn thành (%)", "figure_7_per_stream_completion_rate",
-        percent=True,
-    )
-    plot_per_stream(
-        streams, args.output_dir, "output_completeness_pct",
-        f"W2 — tỷ lệ đầy đủ output theo từng stream{suffix}",
-        "Tỷ lệ output đủ (%)", "figure_7b_per_stream_output_completeness",
-        percent=True,
-    )
+    # Các hình tỷ lệ hoàn thành / đầy đủ output đã chuyển sang
+    # `tools/plot_reliability.py`.
+    #
+    # Lý do: dữ liệu độ tin cậy có trung vị 100,00 % ở gần như mọi ô, nên cột
+    # vẽ từ 0 đến 100 làm mọi cột trông y hệt nhau và giấu mất đúng chỗ hỏng.
+    # Bộ vẽ mới dùng ma trận nhiệt tô theo mức THIẾU HỤT so với 100 %, in số
+    # trong ô, và gộp cả ba mức mạng vào một hình — việc hàm ở đây không làm
+    # được vì nó chỉ nhìn thấy MỘT thư mục results.
+    #
+    #   python3 tools/plot_reliability.py w2 <thư-mục-chứa-low/medium/high>
+
     print(f"Đã lưu hình W2 vào {args.output_dir}")
     return 0
 
