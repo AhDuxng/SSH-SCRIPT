@@ -1,8 +1,5 @@
 config.env
 artifacts/
-runs_*/
-pi_runs*/
 __pycache__/
 *.pyc
-.venv/
 *.log

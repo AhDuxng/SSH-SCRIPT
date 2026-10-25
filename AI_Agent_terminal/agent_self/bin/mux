@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Lệnh `mux` cho agent (xem ../mux.py): mỗi lần gọi = nối, làm một đơn vị công việc, ngắt.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec "${PYTHON_BIN:-python3}" "$HERE/../mux.py" "$@"

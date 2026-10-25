@@ -6,3 +6,47 @@ __pycache__/
 **/artifacts/
 **/pi_runs*/
 *.log
+
+# Dữ liệu đo và kết quả phân tích (không đẩy lên GitHub).
+/results/
+**/results/
+**/results_smoke/
+**/results-*/
+supplementary_runs_*/results/
+supplementary_runs_*/analysis/tables/
+cloud_rerun_*/
+backup_pi_client_*/
+*.csv
+*.sqlog
+*.pcap
+*.jsonl
+*.gz
+*.tgz
+
+# Tài liệu Markdown (không đẩy lên GitHub).
+*.md
+
+# File cấu hình môi trường (địa chỉ máy, đường dẫn khoá).
+*.env
+.env*
+
+# Dữ liệu của Claude Code.
+.claude/
+Claude outputs/
+
+# Hình, bài báo, tài liệu và file nén (không phải code).
+/figures/
+/final/
+/PAPER/
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.svg
+*.eps
+*.zip
+*.tex
+*.bib
+*.docx
+*.pptx
+*.xlsx

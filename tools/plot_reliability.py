@@ -67,34 +67,12 @@ METRICS = {
     ],
 }
 
-# Chỉ số PER-STREAM. Tồn tại vì trung bình của một kịch bản che mất một stream
-# hỏng lẻ, mà đó đúng là thứ cần thấy khi so multiplexing: bốn stream trên cùng
-# connection có thể hỏng rất lệch nhau. Cột là (kịch bản × vai trò).
-STREAM_METRICS = {
-    "w1": [
-        ("command_completion_rate_pct", "tỷ lệ hoàn thành lệnh theo stream",
-         "stream_completion_command", True),
-        ("output_completeness_pct", "tỷ lệ đầy đủ output theo stream",
-         "stream_completeness_output", True),
-    ],
-    "w2": [
-        ("transfer_completion_rate_pct", "tỷ lệ hoàn thành phép truyền theo stream",
-         "stream_completion_transfer", True),
-        ("output_completeness_pct", "tỷ lệ đầy đủ output theo stream",
-         "stream_completeness_output", True),
-    ],
-    "w3": [
-        ("keystroke_completion_rate_pct", "tỷ lệ hoàn thành keystroke theo stream",
-         "stream_completion_keystroke", True),
-    ],
-}
-
-
 # Workload nào có thêm chiều `editor` thì cột là editor × kịch bản.
 EXTRA_DIM = {"w3": "editor", "w4": "editor", "w5": "role"}
 
-# W5 không có `scenario_summary.csv`; nó dùng tên tệp và tên cột riêng, và chỉ
-# có MỘT cấu hình mạng (mạng thật) nên không chia panel theo profile.
+# W5 không có `scenario_summary.csv`; nó dùng tên tệp và tên cột riêng. Một lần
+# chạy chỉ có MỘT cấu hình mạng nên không chia panel theo profile; tên cấu hình
+# đó lấy từ `--label`, không ghi cứng, vì bàn đo LAN chạy qua set_network.sh.
 W5_METRICS = [
     ("turn_summary.csv", "completion_rate_pct", "tỷ lệ hoàn thành lượt",
      "completion_turn", True),
@@ -150,42 +128,7 @@ def build_matrix(rows, column, extra):
     return columns, cells
 
 
-def build_stream_matrix(rows, column, extra):
-    cells, columns = {}, []
-    for row in rows:
-        protocol = row.get("protocol", "")
-        if protocol not in PROTOCOL_ORDER:
-            continue
-        scenario = row.get("scenario", "").split("-")[-1]
-        role = row.get("stream_role", "")
-        head = f"{row[extra]} " if extra and row.get(extra) else ""
-        key = f"{head}{scenario}\n{role}"
-        if key not in columns:
-            columns.append(key)
-        value = number(row.get(column))
-        if value is not None:
-            cells.setdefault(protocol, {})[key] = value
-    return columns, cells
-
-
-def draw_stream(metric, title_bits, runs, out_dir, stem):
-    column, nice, _, higher_better = metric
-    panels = []
-    for label, results in runs:
-        rows = load(results / "stream_summary.csv")
-        if not rows or column not in rows[0]:
-            continue
-        columns, cells = build_stream_matrix(rows, column, title_bits["extra"])
-        if columns and cells:
-            panels.append((label, columns, cells))
-    if not panels:
-        return None
-    bits = dict(title_bits)
-    bits["extra"] = "role"          # nhãn hai dòng -> cần nới chú thích
-    return render(panels, column, nice, higher_better, bits, out_dir, stem)
-
-
-def draw_w5(results, out_dir, suffix):
+def draw_w5(results, out_dir, suffix, panel_label="điều kiện mạng"):
     """W5 vẽ riêng: khoá theo (giao thức, kịch bản, vai trò) hoặc lớp output."""
     written_any = []
     for filename, column, nice, stem, higher_better in W5_METRICS:
@@ -194,6 +137,9 @@ def draw_w5(results, out_dir, suffix):
             continue
         by_class = "output_class" in rows[0]
         cells, columns = {}, []
+        # Tỷ lệ lượt gộp mọi vai trò (stream) của kịch bản, có trọng số theo số
+        # lượt: tổng hoàn thành / tổng lượt, không lấy trung bình các tỷ lệ.
+        totals = {}
         for row in rows:
             protocol = row.get("protocol", "")
             if protocol not in PROTOCOL_ORDER:
@@ -202,20 +148,29 @@ def draw_w5(results, out_dir, suffix):
                 key = row.get("output_class", "")
             else:
                 if row.get("role", "") == "ALL":
-                    continue        # dòng gộp; ma trận cần từng vai trò
-                key = f"{row.get('scenario','').replace('W5-','')}\n{row.get('role','')}"
+                    continue        # tự gộp bên dưới để không đếm hai lần
+                key = row.get("scenario", "").replace("W5-", "")
             if not key:
                 continue
             if key not in columns:
                 columns.append(key)
-            value = number(row.get(column))
-            if value is not None:
-                cells.setdefault(protocol, {})[key] = value
+            if by_class:
+                value = number(row.get(column))
+                if value is not None:
+                    cells.setdefault(protocol, {})[key] = value
+                continue
+            done, total = number(row.get("n_completed")), number(row.get("n_turns"))
+            if done is None or not total:
+                continue
+            acc = totals.setdefault((protocol, key), [0.0, 0.0])
+            acc[0] += done
+            acc[1] += total
+        for (protocol, key), (done, total) in totals.items():
+            cells.setdefault(protocol, {})[key] = 100.0 * done / total
         if not columns:
             continue
-        bits = {"workload": "W5", "extra": None if by_class else "role",
-                "suffix": suffix}
-        out = render([(("mạng thật"), columns, cells)], column, nice,
+        bits = {"workload": "W5", "extra": None, "suffix": suffix}
+        out = render([(panel_label, columns, cells)], column, nice,
                      higher_better, bits, out_dir, f"rel_{stem}")
         if out:
             written_any.append(out[0])
@@ -310,20 +265,13 @@ def render(panels, column, nice, higher_better, title_bits, out_dir, stem):
 
     bar = figure.colorbar(image, ax=axes[0], fraction=0.018, pad=0.012,
                           shrink=0.85)
-    bar.set_label("thiếu hụt so với 100 %\n(điểm phần trăm)", fontsize=6.5)
+    # Nhãn phải nói rõ thang màu đo CÁI KHÁC với số in trong ô, nếu không
+    # người đọc tưởng số trong ô là phần thiếu. Đã bị hỏi đúng chuyện này.
+    bar.set_label("MÀU: phần thiếu = 100 − giá trị\n(điểm phần trăm)", fontsize=6.5)
     bar.ax.tick_params(labelsize=6)
 
     figure.suptitle(f"{title_bits['workload']} — {nice}{title_bits['suffix']}",
                     fontsize=11, y=1.10)
-    # Nhãn trục x có thể hai dòng (editor + kịch bản), khi đó chú thích đặt ở
-    # -0.06 sẽ đè lên nhãn. Đẩy xuống theo số dòng thật.
-    caption_y = -0.20 if title_bits["extra"] else -0.10
-    figure.text(0.5, caption_y,
-                "Số trong ô là giá trị đo; màu là mức thiếu hụt so với 100 %, "
-                "nên ô càng đậm càng hỏng nhiều. Ô trắng = hoàn hảo, "
-                "— = cấu hình không được đo.",
-                ha="center", fontsize=6.5)
-
     out_dir.mkdir(parents=True, exist_ok=True)
     written = []
     for suffix in ("png", "pdf"):
@@ -345,8 +293,10 @@ def main(argv):
     root = Path(args.runset)
     out_dir = Path(args.out) if args.out else root / "figures_reliability"
     if args.workload == "w5":
-        suffix = f" ({args.label})" if args.label else ""
-        written = draw_w5(root, out_dir, suffix)
+        # W5 chỉ có một panel, nên nhãn điều kiện mạng đặt ở tiêu đề panel.
+        # Nếu nhét cả vào suffix của tiêu đề chính thì nó hiện hai lần.
+        label = args.label.strip()
+        written = draw_w5(root, out_dir, "", label or "điều kiện mạng")
         for path in written:
             print(f"  {path}")
         if not written:
@@ -368,11 +318,10 @@ def main(argv):
         if written:
             made += 1
             print(f"  {written[0]}")
-    for metric in STREAM_METRICS.get(args.workload, []):
-        written = draw_stream(metric, bits, runs, out_dir, f"rel_{metric[2]}")
-        if written:
-            made += 1
-            print(f"  {written[0]}")
+    # Hình tách theo từng stream đã bỏ: tỷ lệ vẽ gộp trên mọi stream của kịch
+    # bản. Xoá bản cũ để thư mục không còn hình lỗi thời.
+    for stale in out_dir.glob("rel_stream_*"):
+        stale.unlink()
     if not made:
         print(f"  (không có chỉ số nào trong {root})")
     return 0

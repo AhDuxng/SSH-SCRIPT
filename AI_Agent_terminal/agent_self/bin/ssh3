@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Lệnh `ssh3` cho agent: client SSH3 đã build của repo (stream_mux/bin/ssh3-mux-stdio).
+# Không có cờ -mux-stream thì nó chạy như client ssh3 gốc: một connection, một lệnh.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec "$HERE/../../../stream_mux/bin/ssh3-mux-stdio" "$@" </dev/null
