@@ -98,14 +98,18 @@ def recovery(events: list[dict]) -> dict:
         if name == "recovery:packet_lost":
             lost[data.get("trigger", "unknown")] += 1
             header = data.get("header") or {}
+            # Packet numbers restart in every packet number space, so a lost
+            # packet is identified by (packet_type, packet_number).
             if "packet_number" in header:
-                lost_numbers.add(header["packet_number"])
+                lost_numbers.add((header.get("packet_type"), header["packet_number"]))
         elif name == "recovery:loss_timer_updated":
             if data.get("timer_type") == "pto" and data.get("event_type") == "expired":
                 pto_expired += 1
         elif name == "recovery:metrics_updated" and "congestion_window" in data:
             cwnd.append(data["congestion_window"])
         elif name == "transport:packet_received":
+            # An ACK frame acknowledges packets of the space of the packet that carries it.
+            ack_space = (data.get("header") or {}).get("packet_type")
             for frame in data.get("frames", []) or []:
                 if frame.get("frame_type") != "ack":
                     continue
@@ -114,7 +118,7 @@ def recovery(events: list[dict]) -> dict:
                         low = span[0]
                         high = span[-1] if len(span) > 1 else span[0]
                         if high - low <= 10000:
-                            acked_numbers.update(range(low, high + 1))
+                            acked_numbers.update((ack_space, n) for n in range(low, high + 1))
 
     spurious = len(lost_numbers & acked_numbers)
     return {
