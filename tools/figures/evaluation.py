@@ -12,7 +12,7 @@
 #   E2 eval_w1_command_tail     W1: tỉ lệ lệnh chậm hơn x (đường thứ hai)
 #   E3 eval_w2_first_byte       W2: thời gian đến byte đầu + phần còn lại, byte trên dây / byte dữ liệu
 #   E4 eval_w2_reordering       W2: mất gói giả của SSH3, đảo thứ tự và RTO của SSH, đối chứng jitter
-#   E5 eval_w2_burst            W2: burst của tbf 4 / 8 / 16 KB (main path, 3% loss)
+#   E5 eval_w2_burst            W2: burst của tbf 4 / 8 / 16 KiB (main emulated path, 3% loss)
 #   E6 eval_w3_keystroke_tail   W3: tỉ lệ phím chậm hơn x (đường thứ hai)
 #   E7 eval_w4_keystroke_cdf    W4: phân bố độ trễ phím, giữ phím timeout trong mẫu số
 #   E8 eval_agent_w1_session    Remote AI Agent: thời gian phiên W1 = model + tool call, hai PC
@@ -181,7 +181,7 @@ def fig_delta_overview():
                 continue
             # Không đánh dấu ô có khoảng tin cậy chứa 0 trên hình; CSV vẫn ghi ci_low, ci_high, excludes_zero.
             ax.text(j, i, f"{v:+.2f}".replace("-", "−"), ha="center", va="center", fontsize=6.4, color=INK, zorder=3)
-    ax.set_yticks(range(len(rows)), ["W4-Multi-Workload" if r == "W4-MIX" else r for r in rows])
+    ax.set_yticks(range(len(rows)), rows)
     ax.set_xticks(range(len(cols)), [LOSS[c] for c in PROFILES] * 2 + ["–"] + [LOSS[c] for c in PROFILES])
     ax.set_xlabel(LOSS_LABEL)
     ax.tick_params(length=0)
@@ -192,7 +192,7 @@ def fig_delta_overview():
     for y in (2.5, 5.5, 8.5):
         ax.axhline(y, color="white", lw=3.5)
     # Dời nhãn (b) sang trái và (d) sang phải một chút để "(c) Real network" đủ chỗ trên cột đơn
-    for x, t in ((1, "(a) Main path"), (3.85, "(b) Second emulated path"), (6, "(c) Real network"),
+    for x, t in ((1, "(a) Main emulated path"), (3.85, "(b) Second emulated path"), (6, "(c) Real network"),
                  (8.15, "(d) Remote AI Agent")):
         ax.text(x, 1.015, t, transform=ax.get_xaxis_transform(), ha="center", va="bottom", fontsize=7.2,
                 fontweight="bold")
@@ -382,7 +382,7 @@ def fig_w2_reordering():
     ax.set_ylabel("SSH3 vs. SSH latency (%)")
     tag(ax, "(d) W2 control")
 
-    hs = [Line2D([0], [0], ls="none", marker="o", ms=4.4, mfc=INK, mec="white", label="Main path"),
+    hs = [Line2D([0], [0], ls="none", marker="o", ms=4.4, mfc=INK, mec="white", label="Main emulated path"),
           Line2D([0], [0], ls="none", marker="o", ms=4.4, mfc="white", mec=INK, mew=1.0, label="Second emulated path"),
           Line2D([0], [0], ls="none", marker="s", ms=4.4, mfc=P["ssh"]["line"], mec="white", label="SSH"),
           Line2D([0], [0], ls="none", marker="o", ms=4.8, mfc=P["ssh3"]["line"], mec="white", label="SSH3")]
@@ -393,7 +393,7 @@ def fig_w2_reordering():
 
 # ------------------------------------------------------------------ E5
 def fig_w2_burst():
-    """Burst sweep trên main path, 3% loss. Gộp mọi channel, chỉ lượt truyền đủ nội dung như E3."""
+    """Burst sweep trên main emulated path, 3% loss. Gộp mọi channel, chỉ lượt truyền đủ nội dung như E3."""
     frames = []
     for burst in ("4kb", "8kb", "16kb"):
         t = pd.read_csv(BURST / burst / "high" / "results" / "transfers.csv", low_memory=False)
@@ -419,7 +419,7 @@ def fig_w2_burst():
         tag(ax, f"({'abc'[k]}) {sc[-1]} channel" + ("s" if sc[-1] != "1" else ""))
     axes[0].set_ylabel("Output latency (ms)")
     axes[0].set_ylim(0, None)
-    axes[1].set_xlabel("Token-bucket burst (KB)")
+    axes[1].set_xlabel("Token-bucket burst (KiB)")
     legend(fig, [proto_line(p) for p in ORDER], y=0.97)
     fig.tight_layout(w_pad=0.5)
     save(fig, "eval_w2_burst", g[["scenario", "protocol", "condition", "mean_ms", "n"]]
@@ -433,7 +433,7 @@ SHOWN_AT = (100, 200, 500, 1000, 2000)
 def fig_w4_keystroke_cdf():
     k = testbeds.read("w4", "keystrokes.csv")
     k = k[k.testbed == SECOND]
-    scen = [("W4-CMD", "W4-CMD"), ("W4-OUTPUT", "W4-OUTPUT"), ("W4-MIX", "W4-Multi-Workload")]
+    scen = [("W4-CMD", "W4-CMD"), ("W4-OUTPUT", "W4-OUTPUT"), ("W4-MIX", "W4-MIX")]
     out = []
     fig, axes = plt.subplots(2, 3, figsize=(TWO, 2.55), sharex=True, sharey=True)
     for r, cond in enumerate(("medium", "high")):

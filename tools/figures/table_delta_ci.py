@@ -24,7 +24,7 @@ HEAD = r"""\begin{table*}[t]
     \resizebox{\textwidth}{!}{%
     \begin{tabular}{@{}ll*{3}{r}@{\hspace{8pt}}*{3}{r}@{\hspace{8pt}}r@{\hspace{8pt}}*{3}{r}@{}}
     \toprule
-     & & \multicolumn{3}{c}{\textbf{Main path}} & \multicolumn{3}{c}{\textbf{Second emulated path}} & \textbf{Real network path} & \multicolumn{3}{c}{\textbf{Remote AI Agent}} \\
+     & & \multicolumn{3}{c}{\textbf{Main emulated path}} & \multicolumn{3}{c}{\textbf{Second emulated path}} & \textbf{Real network path} & \multicolumn{3}{c}{\textbf{Remote AI Agent}} \\
     \cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-9}\cmidrule(lr){10-12}
     \textbf{Scenario} & & \textbf{0\%} & \textbf{1.5\%} & \textbf{3\%} & \textbf{0\%} & \textbf{1.5\%} & \textbf{3\%} & \textbf{No emulation} & \textbf{0\%} & \textbf{1.5\%} & \textbf{3\%} \\
     \midrule
@@ -54,7 +54,7 @@ def main() -> int:
         for (tb, _), v in zip(COLS, vals):
             if float(v["ci_low"]) <= 0 <= float(v["ci_high"]):
                 zero["agent" if tb == "agent" else "paths"] += 1
-        a, b = ("W4-Multi-", "Workload") if sc == "W4-MIX" else (sc, "")
+        a, b = sc, ""
         if k:
             lines.append("    \\midrule")
         lines.append(f"    {a} & $\\Delta M$ & " + " & ".join(num(v["change_pct"], True) for v in vals) + " \\\\")

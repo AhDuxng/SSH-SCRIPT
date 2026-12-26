@@ -1,0 +1,178 @@
+# Đọc kết quả W1–W4 trong `pi_runs_LAN/{low,medium,high}` và tính thống kê.
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+REPO = Path(__file__).resolve().parents[2]
+PROFILES = ("low", "medium", "high")
+PROTOCOLS = ("ssh3", "ssh", "mosh")
+STATS = ("mean", "median", "p95")
+BOOTSTRAP_ROUNDS = 1000
+SEED = 20261002
+STRATUM = "stratum"
+
+
+@dataclass(frozen=True)
+class Workload:
+    key: str
+    units_file: str
+    value: str
+    categories: tuple[str, ...]
+    category_labels: tuple[str, ...]
+    unit_name: str
+
+
+WORKLOADS = {
+    "w1": Workload("w1", "samples.csv", "latency_ms",
+                   ("W1-S1", "W1-S2", "W1-S4"), ("1 stream", "2 streams", "4 streams"),
+                   "command"),
+    "w2": Workload("w2", "transfers.csv", "completion_latency_ms",
+                   ("W2-S1", "W2-S2", "W2-S4"), ("1 stream", "2 streams", "4 streams"),
+                   "transfer"),
+    "w3": Workload("w3", "keystrokes.csv", "latency_ms",
+                   ("W3-I1", "W3-I2", "W3-I4"), ("1 stream", "2 streams", "4 streams"),
+                   "keystroke"),
+    "w4": Workload("w4", "keystrokes.csv", "latency_ms",
+                   ("W4-CMD", "W4-OUTPUT", "W4-MIX"), ("CMD", "OUTPUT", "MIX"),
+                   "keystroke"),
+}
+
+
+def results_dir(workload: str, profile: str) -> Path:
+    return REPO / f"{workload}-mux-tt" / "pi_runs_LAN" / profile / "results"
+
+
+def read(workload: str, name: str) -> pd.DataFrame:
+    frames = []
+    for profile in PROFILES:
+        frame = pd.read_csv(results_dir(workload, profile) / name, low_memory=False)
+        frame.insert(0, "profile", profile)
+        frames.append(frame)
+    return pd.concat(frames, ignore_index=True)
+
+
+def units(workload: str) -> pd.DataFrame:
+    spec = WORKLOADS[workload]
+    frame = read(workload, spec.units_file)
+    frame["value"] = pd.to_numeric(frame[spec.value], errors="coerce")
+    if workload == "w2":
+        frame.loc[frame["status"] != "completed", "value"] = np.nan
+    if workload in ("w3", "w4"):
+        frame["is_completed"] = frame["completed"].astype(int) == 1
+    else:
+        frame["is_completed"] = frame["status"] == "completed"
+    return frame
+
+
+def setups(workload: str) -> pd.DataFrame:
+    frame = read(workload, "trials.csv")
+    frame["value"] = pd.to_numeric(frame["setup_ms"], errors="coerce")
+    return frame
+
+
+def percentile95(values: np.ndarray) -> float:
+    return float(np.percentile(values, 95, method="linear"))
+
+
+STAT_FUNCS = {"mean": np.mean, "median": np.median, "p95": percentile95}
+
+
+def stat_with_ci(frame: pd.DataFrame, stat: str, cluster: str = "trial_id"):
+    frame = frame[np.isfinite(frame["value"])]
+    if frame.empty:
+        return None
+    func = STAT_FUNCS[stat]
+    values = frame["value"].to_numpy(float)
+    point = float(func(values))
+    if STRATUM in frame.columns and frame[STRATUM].nunique() > 1:
+        strata = [[g.to_numpy(float) for _, g in part.groupby(cluster)["value"]]
+                  for _, part in frame.groupby(STRATUM, sort=True)]
+    else:
+        strata = [[g.to_numpy(float) for _, g in frame.groupby(cluster)["value"]]]
+    rng = np.random.default_rng(SEED)
+    draws = np.empty(BOOTSTRAP_ROUNDS)
+    for index in range(BOOTSTRAP_ROUNDS):
+        picked = []
+        for groups in strata:
+            pick = rng.integers(0, len(groups), len(groups))
+            picked.extend(groups[i] for i in pick)
+        draws[index] = func(np.concatenate(picked))
+    low, high = np.percentile(draws, [2.5, 97.5])
+    return point, float(low), float(high), int(values.size)
+
+
+def summary_table(frame: pd.DataFrame, keys=("profile", "protocol", "scenario"),
+                  cluster: str = "trial_id") -> pd.DataFrame:
+    rows = []
+    for key, group in frame.groupby(list(keys)):
+        for stat in STATS:
+            result = stat_with_ci(group, stat, cluster)
+            if result is None:
+                continue
+            point, low, high, n = result
+            rows.append(dict(zip(keys, key), stat=stat, value=point,
+                             ci_low=low, ci_high=high, n=n))
+    return pd.DataFrame(rows)
+
+
+def completion_table(workload: str) -> pd.DataFrame:
+    frame = units(workload)
+    rows = []
+    for (profile, protocol, scenario), group in frame.groupby(
+            ["profile", "protocol", "scenario"]):
+        n = len(group)
+        row = dict(profile=profile, protocol=protocol, scenario=scenario, units=n,
+                   completion_pct=100 * group["is_completed"].mean())
+        status = group["status"]
+        row["completed_pct"] = 100 * (status == "completed").mean()
+        row["stalled_pct"] = 100 * (status == "stall").mean()
+        row["partial_pct"] = 100 * (status == "partial").mean()
+        row["timeout_pct"] = 100 * (status == "timeout").mean()
+        row["other_pct"] = 100 * (~status.isin(["completed", "stall", "partial",
+                                                 "timeout"])).mean()
+        row["completeness_pct"] = completeness(workload, group)
+        rows.append(row)
+    table = pd.DataFrame(rows)
+    if workload == "w4":
+        table = table.drop(columns="completeness_pct").merge(
+            w4_completeness(), on=["profile", "protocol", "scenario"], how="left")
+    return table
+
+
+def completeness(workload: str, group: pd.DataFrame) -> float:
+    if workload == "w1":
+        verifiable = group[group["output_verifiable"].astype(int) == 1]
+        if verifiable.empty:
+            return float("nan")
+        return 100 * (verifiable["output_complete"].astype(int) == 1).mean()
+    if workload == "w2":
+        return 100 * (group["output_complete"].astype(int) == 1).mean()
+    return float("nan")
+
+
+def w4_completeness() -> pd.DataFrame:
+    streams = read("w4", "streams.csv")
+    streams = streams[streams["stream_role"] == "interactive_0"]
+    table = (streams.groupby(["profile", "protocol", "scenario"])["complete_outputs"]
+             .apply(lambda s: 100 * (s.astype(int) == 1).mean())
+             .rename("completeness_pct").reset_index())
+    return table
+
+
+W4_MIX_STREAMS = Workload("w4mix", "", "", ("interactive", "command", "output"),
+                          ("Keystroke", "Command", "Output"), "unit")
+
+
+def w4_mix_streams(keystrokes: pd.DataFrame, background: pd.DataFrame) -> pd.DataFrame:
+    keys = keystrokes[keystrokes["scenario"] == "W4-MIX"].copy()
+    keys["scenario"] = "interactive"
+    bg = background[(background["scenario"] == "W4-MIX") &
+                    (background["status"] == "completed")].copy()
+    bg["value"] = pd.to_numeric(bg["completion_latency_ms"], errors="coerce")
+    bg["scenario"] = bg["stream_role"].str.replace("_0", "", regex=False)
+    return pd.concat([keys, bg], ignore_index=True)

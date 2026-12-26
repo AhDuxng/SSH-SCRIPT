@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Các hình Evaluation vẽ đủ ba đường (Main path, Second emulated path, Real network path) theo cùng
+# Các hình Evaluation vẽ đủ ba đường (Main emulated path, Second emulated path, Real network path) theo cùng
 # bố cục 7 cột như Table 7, và hình tool-call time của Remote AI Agent (2026-11-17).
 #
 #   python3 tools/figures/evaluation_paths.py            # vẽ cả năm hình
@@ -10,7 +10,7 @@
 #   eval_w1_command_tail_paths     W1: tỉ lệ lệnh chậm hơn x, 1 và 4 channel
 #   eval_w2_first_byte_paths       W2: output latency tách tại byte đầu, byte trên dây / byte dữ liệu
 #   eval_w3_keystroke_tail_paths   W3: tỉ lệ phím chậm hơn x, 1 và 4 editor
-#   eval_w4_keystroke_cdf_paths    W4: phân bố độ trễ phím, CMD / OUTPUT / Multi-Workload
+#   eval_w4_keystroke_cdf_paths    W4: phân bố độ trễ phím, CMD / OUTPUT / MIX
 #   eval_agent_tool_call           Remote AI Agent (PC 2): mean tool-call time của W1–W4, gồm cả call lỗi
 # Đặt biến môi trường AP_CACHE=<thư mục> để lưu tạm dữ liệu đã đọc giữa các lần chạy.
 from __future__ import annotations
@@ -36,8 +36,8 @@ CACHE = Path(os.environ["AP_CACHE"]) if os.environ.get("AP_CACHE") else None
 COLS = [("pi-pi", "low"), ("pi-pi", "medium"), ("pi-pi", "high"),
         ("pi-pc-lan", "low"), ("pi-pc-lan", "medium"), ("pi-pc-lan", "high"), ("pi-aws", "real")]
 COLTITLE = ["0% loss", "1.5% loss", "3% loss", "0% loss", "1.5% loss", "3% loss", "No emulation"]
-GROUPS = [("Main path", 0, 2), ("Second emulated path", 3, 5), ("Real network path", 6, 6)]
-PATHNAME = {"pi-pi": "Main path", "pi-pc-lan": "Second emulated path", "pi-aws": "Real network path"}
+GROUPS = [("Main emulated path", 0, 2), ("Second emulated path", 3, 5), ("Real network path", 6, 6)]
+PATHNAME = {"pi-pi": "Main emulated path", "pi-pc-lan": "Second emulated path", "pi-aws": "Real network path"}
 # Chiều cao hình (inch). Phần đầu (legend, tên đường, tên cột) và phần chân (nhãn trục x) giữ kích thước
 # tuyệt đối, nên đổi chiều cao chỉ đổi chiều cao các ô. Ghi đè tạm: AP_HEIGHTS="tail=2.3,w4=2.9".
 HEIGHT = dict(tail=2.15, tail3=2.85, w2=2.30, w4=2.75, agent=2.55)
@@ -162,7 +162,7 @@ def fig_tail(workload):
 # ------------------------------------------------------------------ W4: phân bố độ trễ phím
 def fig_w4():
     k = load("w4", "keystrokes.csv")
-    scen = [("W4-CMD", "W4-CMD"), ("W4-OUTPUT", "W4-OUTPUT"), ("W4-MIX", "W4-Multi-\nWorkload")]
+    scen = [("W4-CMD", "W4-CMD"), ("W4-OUTPUT", "W4-OUTPUT"), ("W4-MIX", "W4-MIX")]
     H = HEIGHT["w4"]
     fig, axes = grid(3, H, top=1 - 0.551 / H, bottom=0.362 / H, hspace=0.22, right=0.955)
     out = []
@@ -282,9 +282,9 @@ def fig_agent(one_column=False):
     g = t.groupby(["wl", "scenario", "profile", "protocol"])[["sum", "t_tool_n", "failed"]].sum().reset_index()
     g["mean_s"] = g["sum"] / g.t_tool_n / 1000.0
     panels = [("w1", "(a) W1: commands", ["W1-S1", "W1-S2", "W1-S4"], ["1 ch.", "2 ch.", "4 ch."]),
-              ("w2", "(b) W2: 100 KB transfers", ["W2-S1", "W2-S2", "W2-S4"], ["1 ch.", "2 ch.", "4 ch."]),
+              ("w2", "(b) W2: 100 KiB transfers", ["W2-S1", "W2-S2", "W2-S4"], ["1 ch.", "2 ch.", "4 ch."]),
               ("w3", "(c) W3: editing", ["W3-I1", "W3-I2", "W3-I4"], ["1 editor", "2 editors", "4 editors"]),
-              ("w4", "(d) W4: editing with load", ["W4-CMD", "W4-OUTPUT", "W4-MIX"], ["CMD", "OUTPUT", "Multi-\nWorkload"])]
+              ("w4", "(d) W4: editing with load", ["W4-CMD", "W4-OUTPUT", "W4-MIX"], ["CMD", "OUTPUT", "MIX"])]
     if one_column:
         H = HEIGHT["agent"]
         fig, grid_axes = plt.subplots(2, 2, figsize=(ONE, H))
